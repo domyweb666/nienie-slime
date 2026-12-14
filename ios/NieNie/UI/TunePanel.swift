@@ -45,9 +45,11 @@ struct TunePanel: View {
             }
 
             // v2.57 (多米 11-23): all ten in the bottom row. v2.60 (多米 11-24): the look of all ten, opaque (the default) or glossy and see-through
+            // v2.67 架構批第 1 片：「牠在想什麼」讀數的開關（網頁面板同名那顆），預設關。開著時收起這個面板，讀數在史萊姆選單上面。排在這一列，面板不用再多一列的高度
             HStack(spacing: 6) {
                 chip("十隻都顯示", on: controller.showAll) { controller.showAll.toggle() }
                 chip(controller.glossyClear ? "外觀：亮面透明" : "外觀：不透明", on: controller.glossyClear) { controller.glossyClear.toggle() }
+                chip("牠在想什麼", on: controller.brainHud) { controller.brainHud.toggle() }
                 Spacer(minLength: 0)
             }
             // v2.61b (多米 11-26): 湯圓's core and the opaque edge, each in two versions to compare on the phone

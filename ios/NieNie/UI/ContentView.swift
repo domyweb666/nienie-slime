@@ -44,6 +44,79 @@ struct ChipStyle: ButtonStyle {
     }
 }
 
+/// v2.67 架構批第 1 片「牠在想什麼」（網頁 brainHud，字樣照網頁）：心情（開著才有）、睏、好奇、想被摸、怕、想動各一條，記地方的五格（開著才有），
+/// 再來三行字：大狀態和原因（同時算兩個以上時後面寫「同時也算」）、在做什麼、上次怎麼決定。數字由 SlimeController 每 0.2 秒從 rig 讀一次放進 model，
+/// 這裡只看 model，所以一秒重畫五次的只有這一小塊。顏色用手機自己的墨綠（網頁是紫的）。整塊不吃觸控
+struct BrainHudView: View {
+    @ObservedObject var model: BrainHudModel
+
+    var body: some View {
+        if let r = model.read {
+            VStack(alignment: .leading, spacing: 3) {
+                Group {
+                    if let m = r.mood {
+                        bar("心情", (m + 1) / 2, (m >= 0 ? "+" : "") + String(format: "%.2f", m))
+                    }
+                    bar("睏", r.z, String(format: "%.2f", r.z))
+                    bar("好奇", r.q, String(format: "%.2f", r.q))
+                    bar("想被摸", r.s, String(format: "%.2f", r.s))
+                    bar("怕", r.f, String(format: "%.2f", r.f))
+                    bar("想動", r.e, String(format: "%.2f", r.e))
+                    if let cell = r.cell {
+                        placeRow(cell, r.side)
+                    }
+                }
+                Group {
+                    Text(r.top)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                    Text("在做：" + r.act)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("上次決定：" + (r.why.isEmpty ? "還沒決定" : r.why))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(0.75)
+                }
+            }
+            .font(.rounded(12, .medium))
+            .foregroundStyle(Palette.ink)
+            .frame(width: 200, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white).opacity(0.82))
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// 一條：名字 44、長條 92（v 是 0 到 1）、數字 38
+    private func bar(_ name: String, _ v: Double, _ num: String) -> some View {
+        let w: CGFloat = 92 * CGFloat(max(0, min(1, v)))
+        return HStack(spacing: 6) {
+            Text(name).frame(width: 44, alignment: .leading)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color(white: 0.86)).frame(width: 92, height: 6)
+                Capsule().fill(Palette.inkSoft).frame(width: w, height: 6)
+            }
+            Text(num).frame(width: 38, alignment: .trailing)
+        }
+    }
+
+    /// 記地方：窗台由左到右五格，喜歡的墨綠、怕的紅，越深越強；右邊寫你常摸牠哪一邊（不明顯就空著）
+    private func placeRow(_ cell: [Double], _ side: Double) -> some View {
+        let sideText: String = abs(side) < 0.3 ? "" : (side > 0 ? "右" : "左")
+        return HStack(spacing: 6) {
+            Text("地方").frame(width: 44, alignment: .leading)
+            HStack(spacing: 2) {
+                ForEach(cell.indices, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(cell[i] >= 0 ? Palette.inkSoft : Color(red: 224.0 / 255, green: 80.0 / 255, blue: 80.0 / 255))
+                        .opacity(0.12 + 0.88 * min(1, abs(cell[i])))
+                        .frame(width: 16.8, height: 10)
+                }
+            }
+            Text(sideText).frame(width: 38, alignment: .trailing)
+        }
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject var controller: SlimeController
     @State private var showHint: Bool
@@ -79,6 +152,12 @@ struct ContentView: View {
                     .opacity(showHint && !showFeel ? 1 : 0)
                     .allowsHitTesting(false)
                 Spacer(minLength: 0)
+                // v2.67 架構批第 1 片「牠在想什麼」：預設看不到；調整面板那顆開著時，收起面板和調節台就在史萊姆選單上面。不擋捏的手指
+                if controller.brainHud && !showTune && !showFeel {
+                    BrainHudView(model: controller.brainSeen)
+                        .padding(.bottom, 10)
+                        .allowsHitTesting(false)
+                }
                 if showTune {
                     TunePanel(isPresented: $showTune, openFeel: {
                         withAnimation(controller.reduceMotion ? nil : .easeOut(duration: 0.2)) { showTune = false; showFeel = true }

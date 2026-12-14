@@ -4,6 +4,12 @@ import CoreMotion
 import SwiftUI
 import UIKit
 
+/// v2.67 架構批第 1 片「牠在想什麼」的讀數（網頁 brainHud）。跟 SlimeController 分開：一秒改五次，只有讀數那一小塊（ContentView.swift 的 BrainHudView）跟著重畫。
+/// nil：開關關著，或大腦關著（網頁也是大腦關著就收起來）
+final class BrainHudModel: ObservableObject {
+    @Published var read: SlimeRig.BrainRead? = nil
+}
+
 /// Glue between the SwiftUI chrome and the slime: owns the rig, sound and haptics,
 /// and routes each rig event to picture, sound and touch in the same frame.
 final class SlimeController: ObservableObject {
@@ -23,6 +29,11 @@ final class SlimeController: ObservableObject {
     /// v2.61b (多米 11-26): two looks to compare, kept like the chip above. coreSoft: 湯圓's sesame core smaller and lighter. edgeClean: the opaque body's edge without the grey see-through rim
     @Published var coreSoft = UserDefaults.standard.bool(forKey: "nienie.coreSoft") { didSet { UserDefaults.standard.set(coreSoft, forKey: "nienie.coreSoft"); pushParams() } }
     @Published var edgeClean = UserDefaults.standard.bool(forKey: "nienie.edgeClean") { didSet { UserDefaults.standard.set(edgeClean, forKey: "nienie.edgeClean"); pushParams() } }
+    /// v2.67 架構批第 1 片「牠在想什麼」（網頁面板同名那顆 brainHud）：開著時主畫面下方多一小塊讀數（五個需求、心情、大狀態和原因、在做什麼、上次怎麼決定）。
+    /// 預設關，跟上面幾顆一樣記在 UserDefaults。讀數放在 brainSeen（自己一個 ObservableObject），0.2 秒問一次 rig（網頁 brainHud 的 200 毫秒），只重畫那一小塊
+    @Published var brainHud = UserDefaults.standard.bool(forKey: "nienie.brainHud") { didSet { UserDefaults.standard.set(brainHud, forKey: "nienie.brainHud"); brainHudClock = 1; if !brainHud { brainSeen.read = nil } } }
+    let brainSeen = BrainHudModel()
+    private var brainHudClock = 1.0
     /// v2.61 第一批: the fourteen switches, laid over every material and slime (changing either leaves them as they are). Not kept for the next launch,
     /// except the three of the pull, which come back with the desk's numbers
     @Published private(set) var batch = FeelBatch()
@@ -254,6 +265,10 @@ final class SlimeController: ObservableObject {
 
     /// Called by the slime view once per display frame, after the rig stepped.
     func frame(dt: Double) {
+        if brainHud {   // v2.67 「牠在想什麼」：只讀 rig，不改牠
+            brainHudClock += dt
+            if brainHudClock >= 0.2 { brainHudClock = 0; brainSeen.read = rig.brainRead() }
+        }
         if pullBlind?.pending != nil && !rig.isTouched { pullBlindApply() }   // v2.61 甲乙: the hand is off the body
         if blindWaiting && !rig.isTouched { blindApply() }   // v2.64 B8、震動早晚盲比：手放開才換
         let p = current

@@ -28,7 +28,7 @@ struct SlimeBrain {
     var preT0 = 0.0
     /// The web's B.want: what brainPick chose last ('' after e4Step took 'greet'); e4Step waits for "greet"
     var want = ""
-    /// For a readout (the web's 「牠在想什麼」 brainHud; the phone has none yet): what it is doing, why it chose the last thing
+    /// For a readout (the web's 「牠在想什麼」 brainHud; on the phone since v2.67, the rig's brainRead()): what it is doing, why it chose the last thing
     var act = "休息", why = ""
     var ex0 = 0.0, homeAt = 0.0
     /// brnd's state. The web starts it once at 20261114 when the page loads, brainReset leaves it, brainJit draws a new one

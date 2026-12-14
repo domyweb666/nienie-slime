@@ -513,7 +513,7 @@ final class SlimeRig {
     /// v2.64 C5 張望有對象（網頁 ltWin）：畫面那邊設的，問「窗景裡現在有沒有正在動的東西」。傳進去窗洞（gx、gy、gw、gh）和最慢要多快（點／秒），
     /// 回來最快那層的編號和中心（跟牠同一套座標）。窗景存在畫面那邊（Metal），物理檔只准 Foundation，所以用這個問。nil（沒有畫面、Linux 測試）：不看窗景
     var winMover: ((_ gx: Double, _ gy: Double, _ gw: Double, _ gh: Double, _ minV: Double) -> (i: Int, x: Double, y: Double)?)?
-    /// What the brain is doing and why it chose the last thing (the web's 「牠在想什麼」 lines; no readout on the phone yet)
+    /// What the brain is doing and why it chose the last thing (the web's 「牠在想什麼」 lines; the whole readout since v2.67 is brainRead(), under MARK v2.67 at the end of this file)
     var brainSay: (act: String, why: String) { (act: brain.act, why: brain.why) }
     /// v2.23 收集: switching slimes brings that one's impression back (this run only).
     func setImpression(trust: Double, wary: Double) { impTrust = trust; impWary = wary; impShownTrust = trust; impShownWary = wary; impHas = false; impAskUntil = -9; sooOn = false; sooG = 0; sooOK = false }   // v2.63 D6: soothing starts over (web chooseSlime: impReset)
@@ -8864,5 +8864,155 @@ extension SlimeRig {
         if !drOn || sillRoute?.id != U.route || p.gone || p.held != nil || p.fell { drPush = nil; return }
         guard let s = sniffs.last, !(s.cut > 0), sniffEnv(s) >= 0.6 else { return }
         props[k].vx = U.side * R * 0.2; props[k].lastHit = t; props[k].catT = t; props[k].selfT = t
+    }
+}
+
+// MARK: - v2.67 架構批第 1 片「讀數」(.vibe/架構批-合約.md、.uiux/04-手感/行為架構提案-暫定.md；網頁 TOP_ZH、TOP_ORDER、topFlags、topState、brainHud，commit 85c2164，逐行搬）
+// 只加讀數：從現有的旗標算出牠現在算哪個大狀態，行為不動。五個大狀態，優先順序：被抓著 held > 受驚 fright > 進場 intro > 睡 sleep > 自己活動 self。
+// topFlags()：每個大狀態這一格成立的原因（中文，空的就是不成立）；tags 是不算大狀態的標記（cling 黏在牆上、sill-air 在空中、sill-hop 窗台小跳、sill-route 走路線、
+// sill-grab 窗台認定被抓著、sill-stick 貼在牆上的計時還在）。
+// topState()：st 贏的那個、why 一句中文、all 這一格同時成立的大狀態（照優先順序，用網頁的名字 held、fright、intro、sleep、self）再接 tags。判重疊只數 all 裡五個大狀態的名字，tags 不算。
+// 這裡每一支都是純讀取：不寫任何狀態、不抽亂數（rng、brain.rnd 都不碰），叫幾次、叫不叫，身體算出來的數字都一樣。對照表在 .vibe/arch/網頁A.md、.vibe/arch/手機甲.md。
+// 被抓著：跟 update() 裡 engaged 同一個判法（手指抓著、在身上摸、從旁邊推到牠 0.3 秒內；牠自己游過來碰到你停著的手指不算），只是不看 lifeHeld 開關。
+// 受驚：escOn（為什麼逃沒有記下來，用逃多遠反推：flee() 幾個呼叫點的距離倍數各不一樣，對不上就只寫「逃跑中」）、cowerUntil 還沒到（縮著）。
+// 進場：introOn 而且不是小跳（introMini 是開心小跳、回家小跳，借同一套跳法，歸自己活動）、swimOn（游進來）。
+// 睡：slpOn、napOn（揉夠了等著睡）、大腦的睡前前兆（brain.pre 是 .sleep）、lifeSt 停在 .sleep。
+// 自己活動：上面都不成立時的休息，或有任何一件牠自己的事在做。
+extension SlimeRig {
+    /// 網頁 TOP_ORDER（宣告的順序就是優先順序）和 TOP_ZH。own 是網頁的 'self'（Swift 的 self 不能當名字），rawValue 照網頁
+    enum TopSt: String, CaseIterable {
+        case held, fright, intro, sleep
+        case own = "self"
+        var zh: String {
+            switch self {
+            case .held: return "被抓著"
+            case .fright: return "受驚"
+            case .intro: return "進場"
+            case .sleep: return "睡"
+            case .own: return "自己活動"
+            }
+        }
+    }
+    /// 網頁 topFlags() 回傳的 F
+    struct TopFlags {
+        var held: [String] = []
+        var fright: [String] = []
+        var intro: [String] = []
+        var sleep: [String] = []
+        var own: [String] = []
+        var tags: [String] = []
+        /// 網頁的 F[k]
+        func list(_ k: TopSt) -> [String] {
+            switch k {
+            case .held: return held
+            case .fright: return fright
+            case .intro: return intro
+            case .sleep: return sleep
+            case .own: return own
+            }
+        }
+    }
+    /// 網頁 topState() 回傳的 {st, why, all}
+    struct TopState {
+        let st: TopSt
+        let why: String
+        let all: [String]
+    }
+    /// 「牠在想什麼」這一格要畫的東西（網頁 brainHud 的內容）。mood nil：心情關著，不畫那一條（網頁 MDon()）；cell nil：記地方關著，不畫那一排（網頁 MMon()）
+    struct BrainRead {
+        let mood: Double?
+        let z: Double
+        let q: Double
+        let s: Double
+        let f: Double
+        let e: Double
+        let cell: [Double]?
+        let side: Double
+        let top: String
+        let act: String
+        let why: String
+    }
+
+    func topFlags() -> TopFlags {
+        var F = TopFlags()
+        let pre: SlimeBrain.Pre? = brOn ? brain.pre : nil
+        var g = false, k = false, p = false
+        for f in fingers.values {
+            if f.mode == .grab { g = true }
+            else if f.mode == .stroke && f.on { k = true }
+            else if t - f.hitT < 0.3 && !(f.lure && hypot(f.vxS, f.vyS) < R) { p = true }
+        }
+        if g { F.held.append("手指在身上") }
+        if k { F.held.append("手指在身上摸") }
+        if p { F.held.append("手指從旁邊碰到牠") }
+        if escOn {
+            let d: Double = hypot(escDX - escSX, (escDY - escSY) / 0.8) / max(1e-6, W * params.flee)   // 網頁 W*(mat.flee||0)；手機的 flee() 呼叫點乘的是 params.flee
+            func near(_ v: Double) -> Bool { abs(d - v) < 0.005 }
+            var why = "逃跑中"
+            if near(0.28) { why = "連戳三下" }
+            else if near(0.18) { why = "搔癢太久，掙脫躲開" }
+            else if near(0.22) { why = "怕的時候從手裡走開" }
+            else if d > 0.445 && d < 0.805 { why = "被扯到想逃，放手後衝出去" }
+            F.fright.append(why)
+        } else if t < cowerUntil { F.fright.append("縮著") }
+        if introOn && !introMini { F.intro.append("開場跳過來") }
+        if swimOn { F.intro.append("游進來") }
+        if slpOn { F.sleep.append("睡著") } else if lifeSt == .sleep { F.sleep.append("LIFE.st 還停在睡") }
+        if napOn { F.sleep.append("揉夠了，等著在你手邊睡") }
+        if pre == .sleep { F.sleep.append("想睡了，瞇眼嘆氣") }
+        if introOn && introMini { F.own.append("開心小跳") }
+        if e4On { F.own.append("來找你") }
+        if echoSt == 2 { F.own.append("照你的節奏回你") } else if echoSt == 1 { F.own.append("在聽你點節奏") }   // 網頁 ECHO.st 'play'、'listen'
+        if drPush != nil { F.own.append("推擺飾") }
+        if sgOn != nil { F.own.append("招牌動作") }
+        if lureOn { F.own.append("注意你旁邊的手指") }
+        if askOn { F.own.append("討摸") }   // 網頁 LIFE.ask
+        if pre == .greet { F.own.append("先看你一眼，要來找你") }
+        if lifeSt == .route { F.own.append("走路線") }
+        else if lifeSt == .look { F.own.append("張望") }
+        else if lifeSt == .arrive { F.own.append("到了") }
+        else if lifeSt == .go || gaitOn || wanderMoving { F.own.append("在走") }
+        if clingOn { F.tags.append("cling") }
+        if sillOn && sillG != nil {
+            if sillAir { F.tags.append("sill-air") }
+            if sillHop != nil { F.tags.append("sill-hop") }
+            if sillRoute != nil { F.tags.append("sill-route") }
+            if sillGrab { F.tags.append("sill-grab") }
+            if sillStickT >= 0 { F.tags.append("sill-stick") }
+        }
+        return F
+    }
+
+    func topState() -> TopState {
+        let F = topFlags()
+        var all: [TopSt] = []
+        for k in TopSt.allCases where !F.list(k).isEmpty { all.append(k) }
+        var why = "休息"   // 網頁：五個都不成立就 all.push('self')、F.self.push('休息')
+        if let first = all.first { why = F.list(first).first ?? "" } else { all.append(.own) }
+        let st: TopSt = all[0]
+        var names: [String] = []
+        for k in all { names.append(k.rawValue) }
+        return TopState(st: st, why: why, all: names + F.tags)
+    }
+
+    /// 網頁 brainHud 裡第 1 片加的那一行：「大狀態：原因（同時也算：…）」
+    func topLine() -> String {
+        let T = topState()
+        var o: [String] = []
+        for name in T.all {
+            if let k = TopSt(rawValue: name), k != T.st { o.append(k.zh) }
+        }
+        var line: String = T.st.zh + "：" + T.why
+        if !o.isEmpty { line += "（同時也算：" + o.joined(separator: "、") + "）" }
+        return line
+    }
+
+    /// 「牠在想什麼」的讀數。大腦關著回 nil（網頁 brainStep：BRon() 不成立就把讀數收起來）。純讀取，畫面那邊一秒問五次
+    func brainRead() -> BrainRead? {
+        guard brOn else { return nil }
+        let mood: Double? = mdOn ? brain.m : nil
+        let cell: [Double]? = mmOn ? mem.cell : nil
+        return BrainRead(mood: mood, z: brain.z, q: brain.q, s: brain.s, f: brain.f, e: brain.e, cell: cell, side: mem.side,
+                         top: topLine(), act: brain.act, why: brain.why)
     }
 }
