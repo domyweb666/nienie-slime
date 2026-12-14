@@ -11,3 +11,4 @@
 - 十隻猜隻代理量（v2.64 C8）：`--tests "" --pre sig.js --reps 4 --procs 4 --arms '[{},{"signature":0}]' --out sig.json`，再 `python sig.py sig.json`
 - 揉的痕跡截圖（v2.64 B9 rubTrail）：`python rubshot.py <web 資料夾> <輸出資料夾> --slimes taro,honey,mint,peach`，每隻開關各截揉 3 秒、放手 0.25 秒、0.6 秒三張
 - 起步跟手亂捏打結比例（v2.64 B8 startFollow）：`python b8fz.py <web 資料夾>`，40 組種子開關各跑一次，只記數字（規劃說判不出好壞）
+- 大狀態讀數亂玩 30 分鐘（v2.67 架構批第 1 片 topState）：`python top.py <web 資料夾> --min 30 --seeds 6 --out top.json`，約 5 分鐘；印五個大狀態各佔多少、同時成立兩個以上的時刻、九個旗標兩兩同時成立的格數。`--read top.json` 只重印。同樣的種子兩次跑數字會差一點

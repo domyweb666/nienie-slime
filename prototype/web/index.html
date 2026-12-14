@@ -2327,12 +2327,37 @@ function brainRest(canGo){const B=BRAIN,pre=B.pre;B.pre=null;
   else if(away&&t-B.homeAt>(BRM()<-.3?8:20)&&brainGoHome())B.why=BRM()<-.3?'心情不好，走回去':memFav()>=0&&MMon()?'五個都不高，走回牠喜歡的位置':drCandleX()!=null?'五個都不高，走到蠟燭旁邊':sgFavX()!=null?'五個都不高，走回牠喜歡的位置':'五個都不高，走回布墊';
   else LIFE.until=t+restDur()}
 function brainGoAfterLook(){const B=BRAIN;return B.e*(1-.5*B.z)*(1-.5*B.f)+(brnd()-.5)*.16>BR_REST}   // 探完要不要走過去：看想不想動（v2.40 是六成五）
+// v2.67 架構批第 1 片（.vibe/架構批-合約.md、.uiux/04-手感/行為架構提案-暫定.md）：只加讀數。從現有的旗標算出牠現在算哪個大狀態，行為不動。
+// 五個大狀態，優先順序：被抓著 held > 受驚 fright > 進場 intro > 睡 sleep > 自己活動 self。
+// topFlags()：每個大狀態這一格成立的原因（中文，空的就是不成立）；tags 是還沒定歸哪個大狀態的標記（cling 黏在牆上、sill-air 在空中、sill-hop 窗台小跳、sill-route 走路線、sill-grab 窗台認定被抓著、sill-stick 貼在牆上的計時還在）。
+// topState()：{st 贏的那個, why 一句中文, all 這一格同時成立的大狀態（照優先順序）再接 tags}。判重疊只看 all 裡五個大狀態的名字（TOP_ZH 有的），tags 不算。
+// 兩支都是純讀取：不寫任何狀態、不抽亂數（Math.random、brnd 都不碰），所以叫幾次、叫不叫，固定亂數的自測數字都不會變。對照表和每個旗標的進出在 .vibe/arch/網頁A.md
+// 被抓著：跟 update() 裡 engaged 同一個判法（手指抓著、在身上摸、從旁邊推到牠 0.3 秒內；牠自己游過來碰到你停著的手指不算），只是不看 lifeHeld 開關。
+// 受驚：ESC.on（逃跑中；為什麼逃沒有記下來，用逃多遠反推：flee() 四個呼叫點的距離倍數各不一樣，對不上就只寫「逃跑中」）、MOOD.cowerUntil 還沒到（縮著）。
+// 進場：INTRO.on 而且不是小跳（INTRO.mini 是開心小跳、回家小跳，借同一套跳法，歸自己活動）、SWIM.on（游進來）。
+// 睡：SLP.on、NAP.on（揉夠了等著睡）、大腦的睡前前兆（BRAIN.pre.k 是 sleep）、LIFE.st 停在 sleep。
+// 自己活動：上面都不成立時的休息，或有任何一件牠自己的事在做（LIFE.st 張望、出發、到了、走路線，GAIT.on，E4.on，ECHO.st，手指在旁邊 LURE.on，討摸 LIFE.ask，招牌 SG.on，推擺飾 DR.push，要來找你的前兆，開心小跳）。
+const TOP_ZH={held:'被抓著',fright:'受驚',intro:'進場',sleep:'睡',self:'自己活動'},TOP_ORDER=['held','fright','intro','sleep','self'];
+function topFlags(){const F={held:[],fright:[],intro:[],sleep:[],self:[],tags:[]},S=SILL,pre=BRon()?BRAIN.pre:null;
+  let g=false,k=false,p=false;for(const f of fingers.values()){if(f.mode==='grab')g=true;else if(f.mode==='stroke'&&f.on)k=true;else if(t-f.hitT<.3&&!(f.lure&&Math.hypot(f.vxS,f.vyS)<R))p=true}
+  if(g)F.held.push('手指在身上');if(k)F.held.push('手指在身上摸');if(p)F.held.push('手指從旁邊碰到牠');
+  if(ESC.on){const d=Math.hypot(ESC.dx-ESC.sx,(ESC.dy-ESC.sy)/.8)/Math.max(1e-6,W*(mat.flee||0)),near=v=>Math.abs(d-v)<.005;
+    F.fright.push(near(.28)?'連戳三下':near(.18)?'搔癢太久，掙脫躲開':near(.22)?'怕的時候從手裡走開':d>.445&&d<.805?'被扯到想逃，放手後衝出去':'逃跑中')}
+  else if(t<MOOD.cowerUntil)F.fright.push('縮著');
+  if(INTRO.on&&!INTRO.mini)F.intro.push('開場跳過來');if(SWIM.on)F.intro.push('游進來');
+  if(SLP.on)F.sleep.push('睡著');else if(LIFE.st==='sleep')F.sleep.push('LIFE.st 還停在睡');if(NAP.on)F.sleep.push('揉夠了，等著在你手邊睡');if(pre&&pre.k==='sleep')F.sleep.push('想睡了，瞇眼嘆氣');
+  if(INTRO.on&&INTRO.mini)F.self.push('開心小跳');if(E4.on)F.self.push('來找你');if(ECHO.st==='play')F.self.push('照你的節奏回你');else if(ECHO.st==='listen')F.self.push('在聽你點節奏');
+  if(DR.push)F.self.push('推擺飾');if(SG.on)F.self.push('招牌動作');if(LURE.on)F.self.push('注意你旁邊的手指');if(LIFE.ask)F.self.push('討摸');if(pre&&pre.k==='greet')F.self.push('先看你一眼，要來找你');
+  if(LIFE.st==='route')F.self.push('走路線');else if(LIFE.st==='look')F.self.push('張望');else if(LIFE.st==='arrive')F.self.push('到了');else if(LIFE.st==='go'||GAIT.on||WANDER.moving)F.self.push('在走');
+  if(CLING.on)F.tags.push('cling');if(S.on&&S.g){if(S.air)F.tags.push('sill-air');if(S.hop)F.tags.push('sill-hop');if(S.route)F.tags.push('sill-route');if(S.grab)F.tags.push('sill-grab');if(S.stickT>=0)F.tags.push('sill-stick')}
+  return F}
+function topState(){const F=topFlags(),all=TOP_ORDER.filter(k=>F[k].length);if(!all.length){all.push('self');F.self.push('休息')}const st=all[0];return{st,why:F[st][0],all:all.concat(F.tags)}}
 function brainHud(on){const B=BRAIN;if(typeof document==='undefined')return;let d=document.getElementById('brain-hud');
   if(!on){if(d)d.style.display='none';B.hudOn=false;return}
   const now=performance.now();if(B.hudOn&&now-B.hudAt<200)return;B.hudAt=now;B.hudOn=true;
   if(!d){d=document.createElement('div');d.id='brain-hud';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 20px);z-index:40;pointer-events:none;font:12px/1.5 system-ui,sans-serif;color:#2E2350;background:rgba(255,255,255,.82);border-radius:10px;padding:8px 10px;width:200px;white-space:nowrap';document.body.appendChild(d)}
   d.style.display='';const bar=(n,v)=>'<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;flex:none">'+n+'</span><span style="flex:1;height:6px;background:#E4DDF5;border-radius:3px;overflow:hidden"><i style="display:block;height:100%;width:'+Math.round(v*100)+'%;background:#7A63D0"></i></span><span style="width:28px;flex:none;text-align:right">'+v.toFixed(2)+'</span></div>';
-  d.innerHTML=(MDon()?bar('心情',(B.m+1)/2).replace((((B.m+1)/2)).toFixed(2)+'</span></div>',(B.m>=0?'+':'')+B.m.toFixed(2)+'</span></div>'):'')+bar('睏',B.z)+bar('好奇',B.q)+bar('想被摸',B.s)+bar('怕',B.f)+bar('想動',B.e)+(MMon()?'<div style="display:flex;align-items:center;gap:6px;margin-top:2px"><span style="width:44px;flex:none">地方</span><span style="flex:1;display:flex;gap:2px">'+BMEM.cell.map(v=>'<i style="flex:1;height:10px;border-radius:2px;background:'+(v>=0?'rgba(122,99,208,'+(.12+.88*v).toFixed(2)+')':'rgba(224,80,80,'+(.12-.88*v).toFixed(2)+')')+'"></i>').join('')+'</span><span style="width:28px;flex:none;text-align:right">'+(Math.abs(BMEM.side)<.3?'':BMEM.side>0?'右':'左')+'</span></div>':'')+'<div style="margin-top:4px">在做：'+B.act+'</div><div style="opacity:.75;white-space:normal">上次決定：'+(B.why||'還沒決定')+'</div>'}
+  d.innerHTML=(MDon()?bar('心情',(B.m+1)/2).replace((((B.m+1)/2)).toFixed(2)+'</span></div>',(B.m>=0?'+':'')+B.m.toFixed(2)+'</span></div>'):'')+bar('睏',B.z)+bar('好奇',B.q)+bar('想被摸',B.s)+bar('怕',B.f)+bar('想動',B.e)+(MMon()?'<div style="display:flex;align-items:center;gap:6px;margin-top:2px"><span style="width:44px;flex:none">地方</span><span style="flex:1;display:flex;gap:2px">'+BMEM.cell.map(v=>'<i style="flex:1;height:10px;border-radius:2px;background:'+(v>=0?'rgba(122,99,208,'+(.12+.88*v).toFixed(2)+')':'rgba(224,80,80,'+(.12-.88*v).toFixed(2)+')')+'"></i>').join('')+'</span><span style="width:28px;flex:none;text-align:right">'+(Math.abs(BMEM.side)<.3?'':BMEM.side>0?'右':'左')+'</span></div>':'')+(()=>{const T=topState(),o=T.all.filter(k=>TOP_ZH[k]&&k!==T.st).map(k=>TOP_ZH[k]);return'<div style="margin-top:4px;white-space:normal">'+TOP_ZH[T.st]+'：'+T.why+(o.length?'（同時也算：'+o.join('、')+'）':'')+'</div>'})()+'<div>在做：'+B.act+'</div><div style="opacity:.75;white-space:normal">上次決定：'+(B.why||'還沒決定')+'</div>'}
 function restDur(){if(!LV('lifeRest'))return .8+2.2*Math.random();   // lifeRest 關：v2.18 的停 0.8 到 3 秒
   let d=2.5+3.5*Math.random();if(Math.random()<.2)d+=5+6*Math.random();   // 多半 3 到 5 秒，偶爾發呆十幾秒
   return d*(mat.restMul||1)*(1-.5*exLevel())*(1+.5*Math.max(0,MOOD.c))*(1-.5*Math.max(MOOD.a,MOOD.scare))*(IV2('impC5')?1-.4*IMP.w:1)}   // v2.20 C5：戒的時候少休息、多張望   // 舒服休息久一點，緊張短一點

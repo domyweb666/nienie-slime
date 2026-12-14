@@ -1,5 +1,7 @@
 /* 捏捏史萊姆 網頁原型 回歸自測（Agent 程式自測：只抓「壞掉」，抓不到「好不好捏」）
 
+   v2.67（12-15，架構批第 1 片）：加 T96（topState 只讀的大狀態讀數：進場中、手指抓著、連戳三下和扯到想逃放手後、睡前前兆和睡著、休息中各驗一次 st；睡著時抓牠、進場途中抓牠算被抓著；連叫兩次不改狀態、不抽 Math.random、brnd 的種子不變；在 T95 後面、T74 前面跑，幾秒）。
+     這一片沒有新開關，舊項目不用釘。T96 不呼叫 restoreClock（它會多換一次亂數種子，T74 就跟基準錯開），自己把時鐘和亂數那支函式原樣還回去
    v2.65（11-27）：加 T95（markStyle 按壓、拉扯的痕跡：2 B 壓薄透光時色器拿到 2、凹痕不進高度場、半徑 0.53R、中心不比按之前和下半圈暗、拉扯有細頸、放手清掉；0 的凹痕照舊公式；0 和 2 物理一模一樣；在 T94 後面、T74 前面跑）。
    v2.65（11-27）：加 T92（小史萊姆的臉 twinEye：兩指拉開、壓牆拉，眼距 ≤ 1.3 倍、歪 ≤ 50 度、在外框裡；瞇、> <、∩、眨眼）、T93（splitHold：拉到極限撐 11 秒不斷、一直撐 12 到 14 秒斷、快撐不住了越來越明顯、極限六成五撐 20 秒不斷，三個材質）、
      T94（twinFb：小史萊姆按、拉、捏、揉、放手有聲音和觸感；0 照 v2.62）；在 T91 後面、T74 前面跑。舊項目一律 splitHold 0、twinEye 0、twinFb 0（PRE47 也是，T61、T63 量的是舊規格），T74 也釘 0
@@ -2716,6 +2718,67 @@
     } catch (e) { r.err = String(e && e.stack || e).slice(0, 300); ok = false; }
     upAll(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
     r.ok = ok; res.T95_markStyle = r; res.PASS.markStyle = ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T96 v2.67 架構批第 1 片：topState() 只讀的大狀態讀數（.vibe/架構批-合約.md；手機照這條搬）。芋圓、真正的預設（PRE62）、圓身體，招牌、張望有對象、頂回來關。
+  //   五個場面各驗一次 st：a 進場中（藍底：開場游進來是 intro、why「游進來」；introSwim 0 的跳過來也是 intro）；b 手指抓著（窗台，按在身體中間 10 格：held）；
+  //   c 受驚（連戳三下放手後 ESC.on：fright、why「連戳三下」；薄荷猛扯 3R 撐 1.2 秒放手：fright、why「被扯到想逃，放手後衝出去」；逃完縮著那段也是 fright）；
+  //   d 睡（睏調到 .95 放著：先看到睡前前兆 sleep「想睡了，瞇眼嘆氣」，再看到 SLP.on 的 sleep「睡著」）；e 休息中（落地後 LIFE.st rest：self、why「休息」、all 只有 self）
+  //   優先順序：f 睡著（很熟，輕碰不醒）時按住牠：st 是 held、all 裡還有 sleep；g 游進來途中按住牠：st 是 held（SWIM 被關掉，all 沒有 intro）；
+  //     手指還按著時硬把 SWIM.on、ESC.on、SLP.on 都設成開：st 還是 held，all 是 held、fright、intro、sleep 照順序；放開手指同樣三個旗標：st 是 fright；只剩 SWIM 和 SLP：intro
+  //   純讀取：b、c、d、f 四個時刻各連叫兩次 topState()、一次 topFlags()：兩次結果一樣、Math.random 沒被叫（包一層數次數）、BRAIN.seed 沒變、十幾個狀態物件的每個欄位和每一點的位置沒變
+  //   jumpTouch 只記錄：introSwim 0 的跳過來途中按身體，開場直接結束、那一下不算抓（v2.17 的規矩），所以讀數是 self 不是 held
+  { const c0 = saveClock(), rnd0 = Math.random, view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, M0 = { cell: BMEM.cell.slice(), side: BMEM.side }, I0 = { tr: IMP.tr, w: IMP.w }, r = {}; let ok = true;
+    const KEEP = [STK, WANDER, BR, SILL, CLING, CAM, INTRO, IV, FOL, MOOD, RUBV, ESC, LIFE, GAIT, FLN, FLX, SHK, BRX, STR, DRAG, LURE, E2, E4, IMPD, DR, BRAIN, LT, TB, SBL, SG, EYE, SLP, NAP, ECHO, SWIM, GREET];
+    const prim = o => { const q = {}; for (const k in o) { const v = o[k]; if (v === null || (typeof v !== 'object' && typeof v !== 'function')) q[k] = v; } return q; }, K0 = KEEP.map(prim);
+    const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+    const upAll = () => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); };
+    const fresh = (sid, bg, over, tr) => { upAll(); Object.assign(VIEW, { body: 'round', face: 1, bg, win: '' }); const si = SLIMES.findIndex(q => q.id === sid), s = SLIMES[si]; Math.random = seeded(9601); SLIME = si; curMat = s.mat;
+      mat = { ...PRE62[s.mat], seed: s.seed, ...s.p, ...viewOver(), signature: 0, lookTarget: 0, tapBack: 0, ...over }; setup();
+      t = 0; lastTouch = -10; nextTwitch = 3; tLife = 0; relaxUntil = -1; SLP.lastAny = -99; SLP.on = false; SLP.k = 0; impReset(); IMP.tr = tr || 0; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0; ESC.on = false; WANDER.moving = false; WANDER.next = 1e5;
+      E2.tk.length = 0; E2.tkT = 0; DENTS.length = 0; E4.count = 99; GREET.st = ''; GREET.until = -9; EYE.user = -9; voice.last = -9; FLN.say = null; BMEM.cell = [0, 0, 0, 0, 0]; BMEM.side = 0; Object.assign(BRAIN, { seed: 9601 }); brainReset(); };
+    const land = () => { for (let k = 0; k < 300 && !(LIFE.st === 'rest' && !(SILL.on && SILL.air)); k++) steps(1); LIFE.until = t + 30; steps(30); };   // 窗台上從碗口上方掉下來：等落地、停在休息
+    const T = () => { const q = topState(); return { st: q.st, why: q.why, all: q.all.join('|') }; };
+    const dig = () => { let h = 0; for (let i = 0; i < N; i++) h += X[i] * (i % 7 + 1) + Y[i] * (i % 5 + 1) + PX[i] * (i % 3 + 1) + PY[i]; return JSON.stringify([KEEP.map(prim), t, lastTouch, HOMEX, HOMEY, fingers.size, h]); };
+    const pure = () => { const r1 = Math.random, s0 = BRAIN.seed, d0 = dig(); let n = 0; Math.random = () => { n++; return r1(); }; let a, b; try { a = JSON.stringify(topState()); b = JSON.stringify(topState()); topFlags(); } finally { Math.random = r1; } return { same: a === b, rnd: n, seed: BRAIN.seed === s0, state: dig() === d0 }; };
+    const okPure = q => q.same && q.rnd === 0 && q.seed && q.state;
+    try {
+      // a 進場中
+      fresh('taro', 'blue', {}); startIntro(); steps(20); r.a = { swim: SWIM.on, ...T() };
+      fresh('taro', 'blue', { introSwim: 0 }); startIntro(); steps(12); r.a2 = { intro: INTRO.on, mini: !!INTRO.mini, ...T() };
+      { const [x, y] = scr(globalC.xc, globalC.yc); ev('pointerdown', 1, x, y); r.jumpTouch = { intro: INTRO.on, fingers: fingers.size, ...T() }; upAll(); }
+      // g 游進來途中按住牠
+      fresh('taro', 'blue', {}); startIntro(); steps(20); { const [x, y] = scr(globalC.xc, globalC.yc); ev('pointerdown', 1, x, y); r.g = { swim: SWIM.on, mode: (fingers.get(1) || {}).mode, ...T() };
+        const e0 = ESC.on, s0 = SLP.on; SWIM.on = true; ESC.on = true; SLP.on = true; r.g3 = T(); upAll(); SWIM.on = true; ESC.on = true; SLP.on = true; r.g2 = T(); ESC.on = false; MOOD.cowerUntil = -9; r.g1 = T(); SWIM.on = false; ESC.on = e0; SLP.on = s0; }
+      // b 手指抓著
+      fresh('taro', 'day', {}); land(); r.e = { life: LIFE.st, ...T() };   // e 休息中（順便）
+      { const [x, y] = scr(globalC.xc, globalC.yc); ev('pointerdown', 1, x, y); steps(10); r.b = { mode: (fingers.get(1) || {}).mode, ...T() }; r.pb = pure(); ev('pointerup', 1, x, y); steps(120); }
+      // c 連戳三下
+      { for (let k = 0; k < 3; k++) { const [x, y] = scr(globalC.xc, globalC.yc); ev('pointerdown', 1, x, y); steps(4); ev('pointerup', 1, x, y); steps(k < 2 ? 8 : 3); } r.c = { esc: ESC.on, ...T() }; r.pc = pure();
+        for (let k = 0; k < 240 && ESC.on; k++) steps(1); steps(3); r.c2 = { esc: ESC.on, cower: t < MOOD.cowerUntil, ...T() }; }
+      // c 扯到想逃放手後（薄荷：果凍放手不留長形，pullSoft 不擋）
+      fresh('mint', 'day', {}); land();
+      { let b = -1; for (const i of bnd) if (b < 0 || X[i] > X[b]) b = i; const [x, y] = scr(X[b] - R * .3, Y[b]), u = R * CAM.z; ev('pointerdown', 1, x, y); steps(3); for (let k = 1; k <= 8; k++) { ev('pointermove', 1, x + 3 * u * k / 8, y); steps(1); } steps(72);
+        r.c3h = { strain: +MOOD.strainMax.toFixed(2), ...T() }; ev('pointerup', 1, x + 3 * u, y); steps(4); r.c3 = { esc: ESC.on, ...T() }; }
+      // d 睡
+      fresh('taro', 'day', {}, .9); land(); BRAIN.z = .95; LIFE.until = t + .5; r.d = { pre: null, slp: null };
+      for (let k = 0; k < 1800 && !SLP.on; k++) { steps(1); if (!r.d.pre && BRAIN.pre && BRAIN.pre.k === 'sleep') r.d.pre = { at: k, ...T() }; }
+      if (SLP.on) { steps(120); r.d.slp = { k: +SLP.k.toFixed(2), life: LIFE.st, ...T() }; r.pd = pure();
+        // f 睡著時按住牠（很熟：輕碰不醒，SLP.on 還開著）
+        const [x, y] = scr(globalC.xc, globalC.yc); ev('pointerdown', 1, x, y); r.f = { slp: SLP.on, mode: (fingers.get(1) || {}).mode, ...T() }; r.pf = pure(); steps(6); r.f2 = { slp: SLP.on, ...T() }; ev('pointerup', 1, x, y); steps(30); }
+      r.err = '';
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 300); ok = false; }
+    upAll(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; BMEM.cell = M0.cell; BMEM.side = M0.side; BMEM.dirty = false; IMP.tr = I0.tr; IMP.w = I0.w; log.splice(0);
+    mat = { ...PRESETS.clay }; setup(); KEEP.forEach((o, i) => Object.assign(o, K0[i])); ({ t, lastTouch, nextTwitch, tLife, relaxUntil } = c0); WANDER.next = c0.wNext; WANDER.moving = c0.wMoving; Math.random = rnd0;   // 不呼叫 restoreClock：它會多換一次種子，後面的 T74 就跟基準錯開
+    const want = (q, st, why) => !!q && q.st === st && (why == null || q.why === why);
+    r.part = { a: want(r.a, 'intro', '游進來') && r.a.swim && want(r.a2, 'intro', '開場跳過來') && r.a2.intro && !r.a2.mini,
+      b: want(r.b, 'held', '手指在身上') && r.b.mode === 'grab',
+      c: want(r.c, 'fright', '連戳三下') && r.c.esc && want(r.c2, 'fright', '縮著') && !r.c2.esc && want(r.c3h, 'held') && want(r.c3, 'fright', '被扯到想逃，放手後衝出去') && r.c3.esc,
+      d: !!r.d && want(r.d.pre, 'sleep', '想睡了，瞇眼嘆氣') && want(r.d.slp, 'sleep', '睡著') && r.d.slp.all === 'sleep',
+      e: want(r.e, 'self', '休息') && r.e.all.split('|')[0] === 'self' && !/held|fright|intro|sleep/.test(r.e.all),
+      f: want(r.f, 'held') && r.f.slp && /^held\|sleep/.test(r.f.all),
+      g: want(r.g, 'held') && !r.g.swim && !/intro/.test(r.g.all) && !!r.g3 && r.g3.st === 'held' && /^held\|fright\|intro\|sleep/.test(r.g3.all) && want(r.g2, 'fright') && /^fright\|intro\|sleep/.test(r.g2.all) && want(r.g1, 'intro') && /^intro\|sleep/.test(r.g1.all),
+      pure: [r.pb, r.pc, r.pd, r.pf].every(q => q && okPure(q)) };
+    ok = ok && !r.err && Object.values(r.part).every(Boolean);
+    r.ok = ok; res.T96_topState = r; res.PASS.topState = ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
     const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
