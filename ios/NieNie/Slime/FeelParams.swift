@@ -282,7 +282,7 @@ struct FeelParams: Equatable, Codable {
     var lump: Double = 1              // irregular outline (web shape.js): heavy below, a bump leaning to one side on top, a smaller one low on the other side; 0 = the near-round blob of v2.50. Rebuilds the body
     var strand: Double = 0            // the body itself stretches to a stable length (2.4R on the sill); farther than that a tapered strand runs from the held patch to the finger, drawn into the same mask. 0 = v2.50
     var tugEdge: Double = 0        // a grab this close to the outline (×R) pulls a strand out and the body stays; nearer the middle it is carried whole as before. 0 = always carried
-    var split: Double = 1             // v2.62 (多米 11-26): held and pulled past splitAt×R from where it took hold, the finger fast (splitV), it tears into two pinchable slimes; touching, they merge back with mergeFx. At most two. With the strand on: v2.51 (the strand pinches and parts). 0 off
+    var split: Double = 0             // v2.66 (多米 12-15): off by default, it stays one slime however it is pulled; 1 is kept in the panel for comparison. v2.62 (多米 11-26): held and pulled past splitAt×R from where it took hold, the finger fast (splitV), it tears into two pinchable slimes; touching, they merge back with mergeFx. At most two. With the strand on: v2.51 (the strand pinches and parts). 0 off
     var splitAt: Double = 1.8         // v2.62: how far the finger is pulled from where it took hold (radii; 3.4 before, measured from the centre). The strand's pinch does not read it: a fixed 3.4 from the centre, as v2.51
     var splitV: Double = 10           // v2.62: the finger faster than this on screen (radii a second) counts as a tear (v2.61's yank is 6)
     var splitFrac: Double = 0.45      // v2.62: the share of the area the second one takes; the first shrinks to the rest, merged they add up to the whole again
@@ -855,7 +855,7 @@ struct TuneField: Identifiable {
         TuneField(key: \.lump, name: "不規則外形 v2.51", hint: "（多米 11-22：預設形狀要不規則）1：下盤重、上面一個歪向一邊的鼓包；0 回 v2.50 接近圓的團塊", range: 0...1, step: 0.1),
         TuneField(key: \.strand, name: "黏條 v2.51", hint: "（多米 11-22：不能破皮；手指拉到哪就延長到哪）1：身體只拉到穩定的長度，再遠用一條黏條接到手指，不會斷；0 回 v2.50", range: 0...1, step: 1),
         TuneField(key: \.tugEdge, name: "捏邊緣算拉、捏中間算拿 v2.51", hint: "手指按下的地方離外框這麼近（×半徑）以內，就只把那塊拉出去；更靠中間照舊整隻被拖著走。0 一律整隻拖走", range: 0...1, step: 0.02),
-        TuneField(key: \.split, name: "扯斷成兩隻 v2.62", hint: "（多米 11-26）1：抓著拉開超過「分裂距離」、手指又快（「扯斷速度」），就斷成兩隻，兩隻都能捏；碰到播合併動畫變回一隻。一次最多兩隻。0 關（黏條開著時照 v2.51 收腰斷開）", range: 0...1, step: 1),
+        TuneField(key: \.split, name: "扯斷成兩隻 v2.62", hint: "（多米 12-15：取消，預設 0，怎麼拉都只有一隻；這條留著當對照。下面「這一批 v2.65」撕開、小史萊姆那幾條要這條開 1 才有作用）（多米 11-26）1：抓著拉開超過「分裂距離」、手指又快（「扯斷速度」），就斷成兩隻，兩隻都能捏；碰到播合併動畫變回一隻。一次最多兩隻。0 關（黏條開著時照 v2.51 收腰斷開）", range: 0...1, step: 1),
         TuneField(key: \.splitV, name: "扯斷速度（半徑／秒）v2.62", hint: "手指在螢幕上每秒快過幾個半徑才算太激烈（v2.61 的快扯是 6）", range: 4...30, step: 0.5),
         TuneField(key: \.splitFrac, name: "斷下來那隻多大 v2.62", hint: "第二隻拿走幾成面積，原本那隻縮成剩下的；合回去兩邊加起來回到原本", range: 0.2...0.6, step: 0.05),
         TuneField(key: \.splitAgain, name: "合回去之後還能再斷 v2.62", hint: "1：合回一隻之後重新算，可以再斷一次（多米 11-26 定）；0：這次打開只斷一次", range: 0...1, step: 1),

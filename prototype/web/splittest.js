@@ -14,7 +14,7 @@
   const upAll = () => { for (const id of [...fingers.keys(), ...B2.fg.keys()]) ev('pointerup', id, 0, 0); };
   Object.assign(VIEW, { skin: 'A', body: 'round', face: 1, bg: 'day', win: '' });
   const si = SLIMES.findIndex(q => q.id === 'taro'), s = SLIMES[si];
-  const fresh = (seed, over) => { upAll(); Math.random = seeded(seed); SLIME = si; mat = { ...PRE[s.mat], seed: s.seed, ...s.p, eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, ...over }; setup(); SPLIT.n = 0; SPLIT.merged = 0;
+  const fresh = (seed, over) => { upAll(); Math.random = seeded(seed); SLIME = si; mat = { ...PRE[s.mat], seed: s.seed, ...s.p, eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, split: 1, ...over }; setup(); SPLIT.n = 0; SPLIT.merged = 0;
     WANDER.moving = false; WANDER.next = t + 1e5; steps(150); };
   // 往上猛扯：抓身體中心往上 0.3R 的地方，每幀 0.3R（每秒 18R）往上拉，最多 14 幀
   const yank = (id, wx, wy) => { let [x, y] = scr(wx, wy); ev('pointerdown', id, x, y); steps(3); const n0 = SPLIT.n; for (let k = 0; k < 14 && SPLIT.n === n0; k++) { y = Math.max(6, y - R * .3); ev('pointermove', id, x, y); steps(1); } return [x, y]; };
