@@ -1,0 +1,311 @@
+{
+ "method": "用 Python playwright 開無頭 Chrome（C:/Program Files/Google/Chrome/Application/chrome.exe，headless、--mute-audio、393×852、device_scale_factor 2、has_touch），腳本開頭降優先權，自己開 http.server 綁 127.0.0.1:8971 指向快照 v267a1/prototype/web，沒有碰 E:/捏捏史萊姆 底下任何檔案。觸控用 CDP Input.dispatchTouchEvent 派真的觸控（頁面收到的是 pointerType=touch；兩指捏派兩個觸點），照真實時間每秒送 60 次移動，手速照 1 公分 = 60 點換算：慢拉 2 公分／秒、甩約 27 公分／秒、揉直徑 1.5 公分每秒 1.2 到 1.5 圈（約 7 公分／秒）、搔癢 ±0.3 公分每秒 4.5 趟。沒有用 steps() 快轉。量測：每幀記 77 個外框點的螢幕座標（算形變、重心位移，1 點 = 0.165 mm）、topState()、眼睛、熟／戒、MOOD；包住 SlimeSfx 的方法只記哪個聲音被叫，沒有解除靜音；HAP.log 記觸覺事件。每個動作前放 1 秒當基準，做完在 +0.06 到 +3.9 秒排程截 canvas 圖，另外截整頁圖；所有圖都裁出史萊姆那一塊拼成對照表（sheets/、sheets2/），用 Read 一張張看過。瀏覽器開 4 次合計 365 秒：探路 11.5 秒、主輪 234 秒（照任務順序玩一輪）、第二輪 74 秒（新開，前 10 秒直接上手、按住三次、熟低／熟高時手指放旁邊、往上拖）、第三輪 45 秒（把 requestAnimationFrame 鎖在 90 和 60 fps 重做按住放手）。無頭的限制：WebGL2 果凍皮有畫出來（JEL.gl 有、沒有 fail），畫面判斷不受影響；聲音全程靜音，只能從事件判斷，所以節奏回應、搔癢咯咯笑、呼嚕這種主要靠聲音的反應我評得偏低；網頁沒有觸覺；無頭跑 179 fps（每幀 5.6 ms），iPhone 是 60／120 Hz，物理每幀固定切 4 小步、小步長度跟著幀率變，所以放手彈飛另外鎖幀率量過。原始資料：C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/play_data.json、play2_data.json、play3_data.json，算好的數字在同資料夾 analysis.txt、analysis2.txt，腳本 play.py、play2.py、play3.py、analyze.py。",
+ "timeline": [
+  {
+   "t_sec": 0.8,
+   "action": "主輪：冷啟動，不碰",
+   "what_happened": "導覽後 0.49 秒出第一個物理幀，0.8 秒牠已經坐在毛巾上；沒有進場，只有約 1 秒的小落地。上方三排設定鈕（聲音、背景、窗外）加「v2.66 · 每幀 5.6 ms・物理 2.3」除錯字，提示泡泡「捏它、拉它、揉它」蓋在窗框上 5 秒",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s001_000.8s_coldstart.png"
+  },
+  {
+   "t_sec": 3,
+   "action": "主輪：看牠",
+   "what_happened": "自己張望，往上伸一條約 1 公分的偽足再收回（探路那次 4.5 秒的圖最清楚）",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/probe_04_t4.5s.png"
+  },
+  {
+   "t_sec": 4.1,
+   "action": "點牠第 1 次（80 毫秒）",
+   "what_happened": "按下後 0.15 秒眼睛瞇成一條線，整團壓扁約 4 mm 再彈回，往手指傾 1 到 2 mm；poke 聲、flinch 觸覺",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap1.png"
+  },
+  {
+   "t_sec": 8.6,
+   "action": "點牠第 2 次",
+   "what_happened": "跟第 1 次一樣：壓扁 4 mm、同一聲 poke；身體碰到左邊蠟燭響兩聲",
+   "delight_0to3": 0.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap2.png"
+  },
+  {
+   "t_sec": 13,
+   "action": "點牠第 3 次",
+   "what_happened": "還是一樣，第三次已經猜得到會怎樣",
+   "delight_0to3": 0.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap3.png"
+  },
+  {
+   "t_sec": 17.6,
+   "action": "按住 1 秒再放",
+   "what_happened": "按著時手指下有淡凹痕、身體攤寬約 5 mm，0.8 秒「嗯～」；放手 0.05 秒後整隻被彈到右上 3.1 公分、撞響風鈴，0.33 秒後摔回毛巾，快到看不清楚",
+   "delight_0to3": 0.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_hold1s.png"
+  },
+  {
+   "t_sec": 23,
+   "action": "從頂端往上慢拉 3 公分（2 公分／秒），停 0.5 秒放手",
+   "what_happened": "整隻被提離毛巾垂成水滴（形變 19 mm），有拉絲聲；放手留著那個形狀；熟 0 到 0.18，顏色開始偏粉",
+   "delight_0to3": 2,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s026_024.5s_pull1_holding_3cm.png"
+  },
+  {
+   "t_sec": 29.8,
+   "action": "慢拉第 2、3 次（29.8 秒、36.8 秒）",
+   "what_happened": "流程完全一樣（拉絲兩聲、放手、落地、0.5 秒後張望），差別只在身體越拉越高（外框高 277、373 點，到 6.2 公分），變成粉紅水滴、臉擠在底部",
+   "delight_0to3": 1.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_pull3.png"
+  },
+  {
+   "t_sec": 44.1,
+   "action": "快速甩（0.12 秒甩 3.2 公分，約 27 公分／秒）",
+   "what_happened": "0.11 秒眼睛變 > <，整隻被甩到右邊撞翻玻璃罐，罐子 1 秒內掉出窗台；1.5 秒內顏色退回淡紫",
+   "delight_0to3": 2.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_fling.png"
+  },
+  {
+   "t_sec": 50,
+   "action": "小圈輕揉 5 秒（直徑 1.5 公分、每秒 1.5 圈）",
+   "what_happened": "0.7 秒眼睛 ∩、「嗯～」；1.5 到 3 秒整團從淡紫暈成鮭魚粉，身上留一圈指痕；放手 1.4 秒發出討摸聲；熟 0.53 到 1.0",
+   "delight_0to3": 2.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rub.png"
+  },
+  {
+   "t_sec": 61.8,
+   "action": "輕摸 4 下（從身體外滑過頂部，前兩下 5、後兩下 8 公分／秒）",
+   "what_happened": "0.8 秒眼睛 ∩，留一道粉色指痕；放手後眼睛半閉約 1 秒；身體只動 4 到 6 mm",
+   "delight_0to3": 1.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_stroke4.png"
+  },
+  {
+   "t_sec": 71.3,
+   "action": "兩指捏（相距 3 公分捏到 0.8 公分，0.8 秒，停 0.6 秒）",
+   "what_happened": "只出現一條淺腰身（約 6 mm），兩指之間的身體沒有被擠扁；放手眼睛 ∩ 約 1 秒",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s068_072.1s_pinch_holding.png"
+  },
+  {
+   "t_sec": 77.7,
+   "action": "搔癢 4 秒（±0.3 公分、每秒 4.5 趟）",
+   "what_happened": "0.66 秒眼睛 > <，每 0.7 秒一聲咯咯笑；身體扭動在 3.9 mm 以內，三張截圖幾乎一樣；放手眼睛 ∩",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tickle.png"
+  },
+  {
+   "t_sec": 87.5,
+   "action": "窗台下方空白處點 4 下（間隔 0.42 秒）",
+   "what_happened": "最後一下後 1.15 秒，牠照同樣間隔回 4 聲「噗」，每下身體只縮約 2 mm，回完眼睛 ∩",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rhythm1.png"
+  },
+  {
+   "t_sec": 95.8,
+   "action": "同樣節奏再點一次",
+   "what_happened": "又回 4 下，結尾多一聲開心；靜音時只看得到最後眼睛變 ∩",
+   "delight_0to3": 1.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rhythm2.png"
+  },
+  {
+   "t_sec": 104,
+   "action": "手指放在牠右上方 1 公分外，不動 3 秒",
+   "what_happened": "牠正伸一大條偽足把左邊蠟燭往外推，2.1 秒推下窗台，推完眼睛 ∩、整團變粉；完全沒理我的手指",
+   "delight_0to3": 2,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_near.png"
+  },
+  {
+   "t_sec": 112.1,
+   "action": "抓住中間往左拖 2.5 公分（1.5 秒）",
+   "what_happened": "拖之前牠剛游過來打招呼（hello 聲）；0.05 秒跟手，被拉成扁長一片伸到畫面外，放手停在左邊，眼睛 ∩",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s104_113.6s_drag_holding.png"
+  },
+  {
+   "t_sec": 118.6,
+   "action": "點玻璃罐，再把罐子往牠拖",
+   "what_happened": "點：只有一聲叩，牠沒變；拖：罐子倒在牠身後，牠 0.84 秒後眨眼嚇一跳",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_prop_drag_d_jar.png"
+  },
+  {
+   "t_sec": 126.7,
+   "action": "點風鈴、橫撥風鈴",
+   "what_happened": "風鈴晃、響 3 聲；牠沒反應（形變 2 mm 內）；被推下去的蠟燭在這時淡入回原位",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_chime_tap.png"
+  },
+  {
+   "t_sec": 134.1,
+   "action": "放著不管 60 秒",
+   "what_happened": "前 15 秒走一小段、張望；16.9 秒嘆氣瞇眼，18.9 秒睡著（∪ 眼、整團變深藍紫），之後約 40 秒畫面幾乎不動，每 5 秒一聲打呼；58.6 秒自己醒",
+   "delight_0to3": 0.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_idle.png"
+  },
+  {
+   "t_sec": 198.4,
+   "action": "放一分鐘後點牠",
+   "what_happened": "這次眼睛 ∩、往右上冒一個約 4 mm 的小包，跟開場的點不一樣（熟已滿）",
+   "delight_0to3": 1.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap_after_idle.png"
+  },
+  {
+   "t_sec": 202.7,
+   "action": "點「背景：夜晚」",
+   "what_happened": "星空、彎月、蠟燭點亮有暖光；牠又伸長身體去推蠟燭",
+   "delight_0to3": 2,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s144_206.1s_night.png"
+  },
+  {
+   "t_sec": 206.6,
+   "action": "換成薄荷（底部沒有選單，一隻為主；用 chooseSlime(1) 換）",
+   "what_happened": "瞬間出現在毛巾上，0.5 秒小跳、1 秒落地，提示「薄荷：果凍，好動，愛到處跑」；點牠一樣壓扁約 5 mm、同一聲 poke",
+   "delight_0to3": 1.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_mint_intro.png"
+  },
+  {
+   "t_sec": 218.7,
+   "action": "薄荷：往上慢拉 3 公分再放",
+   "what_happened": "整隻被提起，放手後黏在左邊窗框、掛在半空，到結束 15 秒都沒下來；在半空揉牠一樣眼睛 ∩",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_mint_pull.png"
+  },
+  {
+   "t_sec": 1.3,
+   "action": "第二輪（新開）：1.3 秒就抓住往右上拉 2 公分",
+   "what_happened": "馬上跟手，身體歪過去、提起約 5 mm，放手眨眼回位",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots2/s002_002.2s_first_grab_holding.png"
+  },
+  {
+   "t_sec": 5.9,
+   "action": "第二輪：連戳兩下（間隔 0.6 秒）",
+   "what_happened": "第二下放手後整隻飛出窗框上緣（上升 7.4 公分），1.3 秒後才從右邊摔回來，撞響風鈴、撞倒罐子",
+   "delight_0to3": 0,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_first_poke2.png"
+  },
+  {
+   "t_sec": 11.4,
+   "action": "第二輪：按住 1 秒放手，第 1 次",
+   "what_happened": "0.48 秒衝到畫面頂（上升 7.8 公分，跑到窗框外），風鈴被撞到打橫，罐子掉出窗台，1.2 秒才落回右邊",
+   "delight_0to3": 0,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_hold1.png"
+  },
+  {
+   "t_sec": 17.2,
+   "action": "第二輪：按住 1 秒放手，第 2、3 次",
+   "what_happened": "第 2 次像彈珠在窗台左右彈、再往上飛 3.9 公分撞風鈴；第 3 次完全沒事。同一個動作三次三種結果",
+   "delight_0to3": 0,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_hold2.png"
+  },
+  {
+   "t_sec": 28.4,
+   "action": "第二輪：熟 0.01 時手指放右上方不動 3 秒",
+   "what_happened": "0.8 秒後身體右上角往手指翹約 6 mm、眼睛看過來，放手回原樣",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_near_low.png"
+  },
+  {
+   "t_sec": 47.6,
+   "action": "第二輪：揉 6 秒後（熟 0.91）手指放旁邊 3.5 秒",
+   "what_happened": "往手指滑過來 12.8 mm、伸一角過去，整團粉紅",
+   "delight_0to3": 1.5,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_near_high1.png"
+  },
+  {
+   "t_sec": 63.8,
+   "action": "第二輪：抓中間往上拖 3 公分放手，再按左下 ↺",
+   "what_happened": "黏在右邊窗框掛在半空，眼睛 ∩；按 ↺ 只變圓，還是掛著",
+   "delight_0to3": 1,
+   "screenshot": "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_lift_up.png"
+  },
+  {
+   "t_sec": 0,
+   "action": "第三輪：畫面更新鎖 90 fps 和 60 fps，各做按住 1 秒放手 4 次、連戳兩下 2 次",
+   "what_happened": "90 fps：按住 4 次有 1 次彈 3.6 公分；60 fps：4 次有 2 次跳 1.1、1.2 公分（有落地聲、撞倒罐子）；連戳兩下都沒彈",
+   "delight_0to3": 0,
+   "screenshot": "（這輪沒截圖，數據在 C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/play3_data.json）"
+  }
+ ],
+ "first10s": "打開 0.5 秒牠就坐在窗台的毛巾上，沒有進場動畫，只有約 1 秒的小落地。第一眼很精緻：半透明果凍、亮面、腮紅、兩顆豆豆眼，窗外有雲和風鈴，左邊蠟燭、右邊玻璃罐。可是畫面上方先看到三排設定鈕（聲音、背景、窗外）和「v2.66 · 每幀 5.6 ms・物理 2.3」除錯字，下面還有 ↺ 和「調」，提示泡泡「捏它、拉它、揉它」蓋在窗框上 5 秒，第一眼先看到工具列，寵物排第二。第 3 秒牠自己往上伸一條偽足張望。第 4 秒第一次點：眼睛瞇成一條線、整團被壓扁約 4 mm 再彈回，有被戳到的感覺；第 8.6 秒第二次點完全一樣，開始覺得「喔，就這樣」。第二輪新開，我 1.3 秒就抓住往右上拉，馬上跟手、身體歪過去、放手眨個眼；第 6 秒連戳兩下，牠被彈出窗框上緣 7.4 公分，1.3 秒後才摔回來還撞倒罐子，第一次玩的人會以為壞了。",
+ "dead_time": "三段。一、放著不管：最後一次碰後約 21 秒嘆氣睡著，睡了約 40 秒（idle 第 19 到 58.6 秒）。這段每個外框點都在 2 mm 內（最長連續 34.5 秒），每 0.1 秒輪廓只變 0.1 到 0.3 mm，畫面上只有閉眼和整團變深藍紫；聲音是每 5 秒一聲打呼，靜音就是一張圖。二、醒著沒人碰：每 5 到 10 秒走一小段或張望一次，中間只剩 1 到 2 mm 的呼吸（所有點都在 1 mm 內最長只有 2.8 秒，所以數字上沒有全停，但肉眼看是靜的）。三、每個動作的反應 1 到 2 秒就收完，牠不會接著做下一件事；被拉到窗框附近會黏在半空一直掛著（薄荷 15 秒以上沒下來，芋圓按 ↺ 也沒下來），那段也是死的。另外靜音時，節奏回應（每下 2 mm）和搔癢（身體 4 mm 以內）看起來跟沒反應差不多。",
+ "best_moments": [
+  "揉 5 秒（主輪第 50 秒）：0.7 秒眼睛瞇成 ∩、出「嗯～」，1.5 到 3 秒整團從淡紫暈成鮭魚粉，身上留一圈指痕，放手 1.4 秒還發出討摸聲。整輪最像「牠很舒服」的一下，驚喜度 2.5。C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rub.png",
+  "撞掉東西（主輪第 44 秒、第 104 秒）：甩牠撞翻玻璃罐、罐子掉出窗台；後來牠自己伸一大條偽足把蠟燭推下去，推完眼睛 ∩、整團變粉，像貓推桌上的東西，看到會笑，驚喜度 2.5。C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_fling.png、C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_near.png",
+  "慢拉 3 公分（主輪第 23 秒）：整隻被提離毛巾垂成水滴，放手留著那個形狀、顏色變暖，拉的時候有拉絲聲，驚喜度 2。夜晚背景（星空、彎月、蠟燭點亮）也是一眼會喜歡的畫面。C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s026_024.5s_pull1_holding_3cm.png、C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s144_206.1s_night.png"
+ ],
+ "worst_moments": [
+  "按住 1 秒放手會被彈射：12 次有 6 次整隻飛起。無頭 179 fps 時 3.1、3.9、7.8 公分（7.8 公分那次 0.48 秒衝到畫面頂、跑出窗框，風鈴被撞到打橫、罐子掉出窗台，彈跳 1 秒多）；鎖 90 fps 4 次有 1 次 3.6 公分；鎖 60 fps 4 次有 2 次跳 1.1、1.2 公分（有落地聲、撞倒罐子）。連戳兩下在 179 fps 也彈過一次 7.4 公分，就在開場第 6 秒。放手那幾幀沒有掉幀（每幀 4 到 6 ms），狀態只有 self 和 sill-air，開心小跳沒開，是物理把身體推出去。同一個動作三次三種結果，看起來像壞掉，最基本的「按」變得不可預期。C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_hold1.png、C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_first_poke2.png",
+  "很多反應小到只剩眼睛和聲音：點三次完全一樣（壓扁 4 mm、同一聲 poke、同一個觸覺）；搔癢 4 秒身體只動 3.9 mm、重心 1.6 mm；節奏回應每下 2 mm；兩指從 3 公分捏到 0.8 公分，腰身只縮約 6 mm，捏不扁；點罐子、碰風鈴，牠都沒反應。靜音玩的人會覺得一半的動作沒回應。C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tickle.png、C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s068_072.1s_pinch_holding.png",
+  "第 2 分鐘起沒有新東西：熟主輪 45 秒就從 0 到 1.0（第二輪揉 6 秒就 0.01 到 0.91），之後不會再變；甩、連戳、被彈飛，戒一直是 0，牠也不會因此生氣或躲。接著不碰 21 秒就睡、睡 40 秒畫面幾乎凍住。拉到窗框邊會黏在半空不下來，按 ↺ 也不下來，像卡住。C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_idle.png、C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_lift_up.png"
+ ],
+ "measured": [
+  "冷啟動：本機伺服器載入 0.73 秒；導覽後 0.49 秒第一個物理幀；0.8 秒截圖牠已在毛巾上、可以碰（第二輪 1.3 秒就抓得到）。冷啟動時 SWIM、INTRO 都是 false，沒有游進來，只有約 1 秒的小落地。這是網頁本機數字，iPhone App 冷啟動要另外量。",
+  "身體大小：R 106 點，外框寬 208 到 250 點，約 3.4 到 4.1 公分，是手指（1.6 到 2 公分）的兩倍寬。",
+  "點（80 毫秒）：按下算起 0.15 到 0.17 秒開始變；眼睛瞇約 0.25 秒；整團壓扁 4 到 6 mm 再彈回；往手指傾 1 到 2.5 mm。三次結果幾乎一樣（同一聲 poke、同一個 flinch 觸覺、壓扁 4.0／4.0 mm）。熟滿之後再點：眼睛變 ∩、往右上冒約 4 mm 小包。",
+  "按住 1 秒：手指下出現凹痕，身體攤寬約 5 mm，0.8 秒出「嗯～」。",
+  "放手彈飛：按住 1 秒放手 12 次有 6 次整隻飛起。179 fps：4 次中 3 次，上升 3.1、3.9、7.8 公分；鎖 90 fps：4 次中 1 次 3.6 公分；鎖 60 fps：4 次中 2 次 1.1、1.2 公分。連戳兩下（間隔 0.6 秒）：179 fps 3 次中 1 次 7.4 公分，90 和 60 fps 各 2 次都沒有。物理每幀固定 4 小步，小步長度隨幀率變，iPhone 60／120 Hz 上的幅度要真機確認。",
+  "慢拉 3 公分（2 公分／秒）：0.02 秒跟手；整隻被提起，形變 19 到 21 mm；放手留形，三次後外框高 191、277、373 點（3.2、4.6、6.2 公分）；每拉一次熟 +0.18（0、0.18、0.36、0.53），顏色從淡紫往粉紅。",
+  "甩（約 27 公分／秒）：0.11 秒眼睛 > <，維持 0.5 秒；重心被帶 19.6 mm；撞翻右邊玻璃罐，0.6 秒罐子倒、1 秒掉出窗台；1.5 秒內顏色退回。",
+  "揉 5 秒（直徑 1.5 公分、每秒 1.5 圈，約 7 公分／秒）：0.68 秒眼睛 ∩ 加「嗯～」；1.5 到 3 秒變鮭魚粉；手指帶的形變 9.7 mm；放手後 1.4 秒討摸聲；熟 0.53 到 1.0。第二輪揉 6 秒（每秒 1.2 圈）熟 0.01 到 0.91、舒服 0.51。",
+  "輕摸 4 下（5 與 8 公分／秒，從身體外滑過頂部）：0.8 秒眼睛 ∩，留粉色指痕，身體動 3.6 到 6.4 mm；放手後眼睛半閉約 1 秒。",
+  "兩指捏（兩指各往內移 11 mm）：腰身只縮約 5.8 mm，重心 1.3 mm；放手眼睛 ∩ 約 1.2 秒。",
+  "搔癢 4 秒（±0.3 公分、每秒 4.5 趟）：0.66 秒眼睛 > < 加咯咯，每 0.7 秒一聲共 5 聲；形變 3.9 mm、重心 1.6 mm；沒有掙脫；放手後 ∩ 約 1 秒。",
+  "節奏（空白處 4 下、間隔 0.42 秒）：最後一下後 1.15 秒開始回，4 下間隔 0.41 到 0.43 秒，跟我點的一樣；每下身體只縮約 2 mm；回完眼睛 ∩ 1.5 秒；第二次同節奏多一聲開心。",
+  "手指放旁邊不動：0.8 秒進入「注意你旁邊的手指」。熟 0.01：身體一角往手指翹約 6 mm、眼睛看過去；熟 0.91：往手指滑 12.8 mm、伸一角過去；主輪那次牠正在推蠟燭，完全沒理手指。",
+  "拖 2.5 公分（1.5 秒）：0.05 秒跟手，重心移 13.5 mm，被拉成扁長一片，放手停在原地。",
+  "擺飾：點罐子只有一聲叩，牠 2 mm 內沒變；拖倒罐子，牠 0.84 秒後嚇一跳眨眼；點風鈴響 3 聲、撥風鈴只晃，牠沒反應。罐子、蠟燭掉出窗台後約 20 秒淡入回原位。",
+  "放著 60 秒：第 9 到 11 秒走一段 12 mm；16.9 秒嘆氣瞇眼、18.9 秒睡著（距上次碰 21 秒），58.6 秒自己醒。所有外框點都在 1 mm 內最長 2.8 秒、在 2 mm 內最長 34.5 秒；睡著時每 0.1 秒變化 0.1 到 0.3 mm；聲音：嘆氣 1 次、打呼 7 次（每 4.5 到 6 秒）。",
+  "每分鐘不同反應：主動玩的第 1、2 分鐘各有 7 和 12 種狀態、各 11 種牠的聲音或擺飾聲、3 種眼睛（睜開、∩、> <）；放著那一分鐘 8 種狀態，其中 40 秒在睡。肉眼看得出的不同反應，主動玩時每分鐘約 8 到 10 種，放著時 4 到 5 種。",
+  "同一動作三次：點三次一樣；慢拉三次流程一樣（拉絲兩聲、放手、落地、0.5 秒後張望），只差在越拉越高、越粉；按住三次三種結果（7.8 公分、3.9 公分、沒事）。",
+  "印象：戒全程 0（甩、連戳、被彈飛都沒漲）；熟主輪 45 秒滿，第二輪揉 6 秒到 0.91。",
+  "效能：無頭 179 fps，每幀 5.6 ms、物理 1.6 到 3.9 ms；兩輪都沒有頁面錯誤。瀏覽器實際開著合計 365 秒（4 次），全程 --mute-audio、降優先權，結束都 close，事後確認沒有殘留的無頭 Chrome。"
+ ],
+ "screenshots": [
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s001_000.8s_coldstart.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s003_003.0s_coldstart.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/probe_04_t4.5s.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap1.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap2.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap3.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_hold1s.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s026_024.5s_pull1_holding_3cm.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_pull1.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_pull3.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_fling.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s051_048.9s_after_fling.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rub.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rub5s.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_stroke.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_stroke4.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s068_072.1s_pinch_holding.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_pinch.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tickle.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rhythm1.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_rhythm2.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s094_105.6s_finger_near_1.6s.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_near.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_finger_near3s.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s104_113.6s_drag_holding.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_drag_left.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_prop_drag_d_jar.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_chime_tap.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_idle.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_tap_after_idle.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s144_206.1s_night.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_mint_intro.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/s158_220.3s_mint_pull_holding.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_mint_pull.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets/sheet_mint_rub.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots2/s002_002.2s_first_grab_holding.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_first_grab.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_first_poke2.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_hold1.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_hold2.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_near_low.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_near_high1.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/sheets2/sheet_lift_up.png",
+  "C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots2/s076_073.5s_after_reset.png",
+  "原始逐張截圖（檔名含頁面時間與動作）：C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots/ 與 C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/playtest/shots2/；sheets 是從原始截圖裁出史萊姆那一塊拼的對照表"
+ ],
+ "verdict": "第一次玩的我：打開就想戳，牠很可愛。揉牠會瞇眼、整隻暈成粉紅，甩牠會把罐子撞下窗台，牠自己還會把蠟燭推下去，這幾下我笑了。可是玩到第二分鐘就沒有新東西：點牠每次都一樣，搔癢和打節奏要開聲音才知道牠在回我，兩指捏捏不扁，碰罐子和風鈴牠也不理；按住一放手牠會突然飛上天花板再摔下來，我會以為壞了；放著 20 秒就睡，接下來 40 秒像一張圖。牠的「熟」45 秒就滿了，之後我怎麼對牠都差不多。我會再打開來揉一揉、看牠推東西，但每次大概一兩分鐘就關掉，不會一直玩。如果按住不會亂飛、同一個動作會換不同的回應、靜音也看得出牠在回我（至少 5 mm 以上，或整隻有動作），我才會多待。"
+}

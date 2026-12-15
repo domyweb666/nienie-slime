@@ -1,0 +1,164 @@
+# funbench：好不好玩的標準試玩（v2.68）。固定時間（每秒 60 格同步推 update）、固定亂數，用真人手速做一輪手勢，
+# 量每個手勢「看得到的反應」：外框形變（扣掉整團平移）、整團位移、第一個看得到的變化幾毫秒、眼睛換了哪幾種、叫了哪些聲音和觸覺；
+# 同一個手勢做幾次，看反應有沒有變小、有沒有換花樣。每個手勢截幾張圖拼成對照表。
+# 用法：python funbench.py <web 資料夾> --out <輸出資料夾> [--slime taro] [--seed 0] [--only tap,hold] [--reps 3] [--shots] [--over '{"k":v}'] [--port 8977]
+# 規矩（多米的電腦）：無頭 Chrome、--mute-audio、降優先權、一次只開一個瀏覽器、跑完就關。換算：畫面寬 393 點約 6.5 公分，1 公分 = 60 點，1 點 = 0.165 毫米。
+import sys, os, json, time, threading, functools, http.server, socketserver, ctypes, argparse, base64, io
+sys.stdout.reconfigure(encoding='utf-8')
+try:
+    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
+except Exception:
+    pass
+CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+MM = 0.165
+
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+class SV(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+    def handle_error(self, *a):
+        pass
+
+JS = r"""
+(cfg) => {
+  const seeded = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let q = a; q = Math.imul(q ^ (q >>> 15), q | 1); q ^= q + Math.imul(q ^ (q >>> 7), q | 61); return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; };
+  const DT = 1 / 60, CM = 60;
+  const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: id === 1 }));
+  const S = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+  const outline = () => { const o = []; for (const i of bnd) o.push(S(X[i], Y[i])); return o; };
+  const cen = (o) => { let x = 0, y = 0; for (const p of o) { x += p[0]; y += p[1]; } return [x / o.length, y / o.length]; };
+  const box = (o) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of o) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } return { x0, x1, y0, y1 }; };
+  // 聲音、觸覺、眼睛：包住全域函式只記錄，不改行為（聲音本來就靜音）
+  const LOG = { snd: [], hap: [] };
+  for (const k of Object.getOwnPropertyNames(window)) {
+    let f; try { f = window[k]; } catch (_) { continue; }
+    if (typeof f !== 'function' || !/^sfx[A-Z]|^sfxPlay$|^voice$/.test(k) || /^sfxRub$|^sfxRubLevel$/.test(k)) continue;
+    window[k] = function (...a) { LOG.snd.push([t, k === 'sfxPlay' || k === 'voice' ? (k === 'voice' ? 'v:' : '') + a[0] : k + (typeof a[0] === 'string' ? ':' + a[0] : '')]); return f.apply(this, a); };
+  }
+  try { HAP.log = []; } catch (_) {}
+  const caps = [];
+  const cap = (tag) => { try { draw(); caps.push([tag, cv.toDataURL('image/jpeg', .85)]); } catch (e) { caps.push([tag, 'ERR ' + e]); } };
+  const fresh = (sd) => {
+    for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
+    Math.random = seeded(5000 + sd * 97);
+    const k = SLIMES.findIndex(s => s.id === cfg.slime); chooseSlime(k >= 0 ? k : SLIME, false, false);
+    for (const [kk, v] of Object.entries(cfg.over || {})) mat[kk] = v;
+    try { HAP.log = []; } catch (_) {}
+    for (let i = 0; i < 120; i++) update(DT);
+  };
+  // 一段量測：做 act（自己推 update），之後再看 after 秒；每格記外框
+  const run = (name, rep, act, after, shotsAt) => {
+    const o0 = outline(), c0 = cen(o0), b0 = box(o0), t0 = t, n0 = LOG.snd.length, h0 = (HAP.log || []).length;
+    const R0 = R * CAM.z;
+    let maxDef = 0, maxMove = 0, tFirst = -1, eyes = new Set([EYE.mode]), frames = 0, defT = [];
+    const shotSet = new Set((shotsAt || []).map(x => Math.round(x * 60)));
+    const tick = () => {
+      update(DT); frames++;
+      const o = outline(), c = cen(o), dx = c[0] - c0[0], dy = c[1] - c0[1];
+      let d = 0, a = 0; for (let k = 0; k < o.length && k < o0.length; k++) { d = Math.max(d, Math.hypot(o[k][0] - dx - o0[k][0], o[k][1] - dy - o0[k][1])); a = Math.max(a, Math.hypot(o[k][0] - o0[k][0], o[k][1] - o0[k][1])); }
+      const mv = Math.hypot(dx, dy);
+      if (d > maxDef) maxDef = d; if (mv > maxMove) maxMove = mv;
+      if (tFirst < 0 && a * 0.165 >= 1) tFirst = t - t0;
+      eyes.add(EYE.mode);
+      if (frames % 6 === 0) defT.push(+(d * .165).toFixed(1));
+      if (cfg.shots && shotSet.has(frames)) cap(name + rep + '_' + (frames / 60).toFixed(2) + 's');
+    };
+    act(tick);
+    for (let i = 0; i < Math.round(after * 60); i++) tick();
+    const o1 = outline(), b1 = box(o1);
+    return { name, rep, def_mm: +(maxDef * .165).toFixed(1), move_mm: +(maxMove * .165).toFixed(1), first_ms: tFirst < 0 ? null : Math.round(tFirst * 1000),
+      eyes: [...eyes].join(','), snd: LOG.snd.slice(n0).map(x => x[1]).join(' '), hap: (HAP.log || []).slice(h0).map(x => x[0]).join(' '),
+      endW_mm: +((b1.x1 - b1.x0) * .165).toFixed(1), endH_mm: +((b1.y1 - b1.y0) * .165).toFixed(1), w0_mm: +((b0.x1 - b0.x0) * .165).toFixed(1), h0_mm: +((b0.y1 - b0.y0) * .165).toFixed(1),
+      tr: +IMP.tr.toFixed(2), st: (() => { try { return topState().st } catch (_) { return '?' } })(), R_mm: +(R0 * .165).toFixed(1), defT: defT.slice(0, 40) };
+  };
+  const C = () => { const o = outline(); return cen(o); };
+  const B = () => box(outline());
+  const wait = (tick, s) => { for (let i = 0; i < Math.round(s * 60); i++) tick(); };
+  const G = {
+    tap: (tick) => { const [x, y] = C(); ev('pointerdown', 1, x, y); wait(tick, .08); ev('pointerup', 1, x, y); },
+    hold: (tick) => { const [x, y] = C(); ev('pointerdown', 1, x, y); wait(tick, 1.0); ev('pointerup', 1, x, y); },
+    pull: (tick) => { const b = B(), [x] = C(), y = b.y0 + .5 * CM; ev('pointerdown', 1, x, y); wait(tick, .05); const n = 90; for (let i = 1; i <= n; i++) { ev('pointermove', 1, x, y - 3 * CM * i / n); tick(); } wait(tick, .5); ev('pointerup', 1, x, y - 3 * CM); },
+    fling: (tick) => { const b = B(), [, y] = C(), x = b.x1 - .5 * CM; ev('pointerdown', 1, x, y); wait(tick, .1); for (let i = 1; i <= 7; i++) { ev('pointermove', 1, x + 3.2 * CM * i / 7, y); tick(); } ev('pointerup', 1, x + 3.2 * CM, y); },
+    rub: (tick) => { const [x, y] = C(), r = .75 * CM; ev('pointerdown', 1, x + r, y); for (let i = 1; i <= 300; i++) { const a = 2 * Math.PI * 1.5 * i / 60; ev('pointermove', 1, x + r * Math.cos(a), y + r * Math.sin(a)); tick(); } ev('pointerup', 1, x + r, y); },
+    stroke: (tick) => { for (let s = 0; s < 4; s++) { const b = B(), y = b.y0 + .25 * CM, xa = b.x0 - .5 * CM, xb = b.x1 + .5 * CM, n = Math.round((xb - xa) / (5 * CM) * 60); ev('pointerdown', 1, xa, y); for (let i = 1; i <= n; i++) { ev('pointermove', 1, xa + (xb - xa) * i / n, y); tick(); } ev('pointerup', 1, xb, y); wait(tick, .25); } },
+    pinch: (tick) => { const [x, y] = C(); ev('pointerdown', 1, x - 1.5 * CM, y); ev('pointerdown', 2, x + 1.5 * CM, y); wait(tick, .05); for (let i = 1; i <= 48; i++) { const d = 1.5 * CM - 1.1 * CM * i / 48; ev('pointermove', 1, x - d, y); ev('pointermove', 2, x + d, y); tick(); } wait(tick, .6); ev('pointerup', 1, x - .4 * CM, y); ev('pointerup', 2, x + .4 * CM, y); },
+    tickle: (tick) => { const [x, y] = C(); ev('pointerdown', 1, x, y); for (let i = 1; i <= 240; i++) { ev('pointermove', 1, x + .3 * CM * Math.sin(2 * Math.PI * 2.25 * i / 60), y); tick(); } ev('pointerup', 1, x, y); },
+    rhythm: (tick) => { const b = B(), x = Math.min(innerWidth - 20, b.x1 + 1.5 * CM), y = Math.max(140, b.y0 - 1 * CM); for (let k = 0; k < 4; k++) { ev('pointerdown', 3, x, y); wait(tick, .06); ev('pointerup', 3, x, y); wait(tick, .36); } },
+    near: (tick) => { const b = B(), [, y] = C(), x = Math.min(innerWidth - 10, b.x1 + 1.2 * CM); ev('pointerdown', 4, x, y); wait(tick, 3); ev('pointerup', 4, x, y); },
+    drag: (tick) => { const [x, y] = C(); ev('pointerdown', 1, x, y); wait(tick, .05); for (let i = 1; i <= 90; i++) { ev('pointermove', 1, x - 2.5 * CM * i / 90, y); tick(); } ev('pointerup', 1, x - 2.5 * CM, y); },
+    idle: (tick) => { wait(tick, 0); },
+  };
+  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, idle: 60 };
+  const SHOTS = { tap: [.05, .12, .3, .8], hold: [.5, 1.0, 1.15, 1.5], pull: [1.6, 2.1, 2.3, 3.0], fling: [.15, .3, .8, 1.6], rub: [1.5, 3.5, 5.0, 6.2], stroke: [.6, 2.0, 3.6, 4.5],
+    pinch: [.6, 1.4, 1.6, 2.4], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], idle: [10, 25, 40, 59] };
+  const res = [];
+  const list = cfg.only && cfg.only.length ? cfg.only : Object.keys(G);
+  fresh(cfg.seed);
+  for (const g of list) {
+    const reps = g === 'idle' ? 1 : cfg.reps;
+    for (let r = 0; r < reps; r++) { res.push(run(g, r + 1, G[g], AFTER[g], r === 0 ? SHOTS[g] : [])); for (let i = 0; i < 30; i++) update(DT); }
+    if (cfg.freshEach) fresh(cfg.seed);
+  }
+  return { slime: SLIMES[SLIME].name, R_mm: +(R * CAM.z * .165).toFixed(1), res, caps };
+}
+"""
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('web'); ap.add_argument('--out', required=True); ap.add_argument('--slime', default='taro'); ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--only', default=''); ap.add_argument('--reps', type=int, default=3); ap.add_argument('--shots', action='store_true'); ap.add_argument('--over', default='{}')
+    ap.add_argument('--port', type=int, default=8977); ap.add_argument('--fresh-each', action='store_true'); ap.add_argument('--tag', default='')
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    srv = SV(('127.0.0.1', a.port), functools.partial(Q, directory=a.web)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    def watchdog():
+        time.sleep(900); print('WATCHDOG exit', flush=True); os._exit(3)
+    threading.Thread(target=watchdog, daemon=True).start()
+    from playwright.sync_api import sync_playwright
+    t0 = time.time()
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CH, headless=True, args=['--mute-audio'])
+        try:
+            pg = b.new_context(viewport={'width': 393, 'height': 852}, device_scale_factor=2, has_touch=True).new_page()
+            errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+            pg.set_default_timeout(0)
+            pg.goto(f'http://127.0.0.1:{a.port}/index.html', wait_until='load'); pg.wait_for_timeout(2500)
+            cfg = {'slime': a.slime, 'seed': a.seed, 'only': [x for x in a.only.split(',') if x], 'reps': a.reps, 'shots': a.shots, 'over': json.loads(a.over), 'freshEach': a.fresh_each}
+            r = pg.evaluate(JS, cfg)
+        finally:
+            b.close(); srv.shutdown()
+    tag = a.tag or 'fb'
+    caps = r.pop('caps')
+    json.dump(r, open(os.path.join(a.out, tag + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if errs: print('PAGE ERRORS', errs[:3])
+    print('%s  身體半徑 %.1f mm  %d 秒' % (r['slime'], r['R_mm'], round(time.time() - t0)))
+    print('%-7s %3s %6s %6s %6s  %-22s %s' % ('手勢', '次', '形變mm', '位移mm', '首見ms', '眼睛', '聲音／觸覺'))
+    for x in r['res']:
+        print('%-7s %3d %6.1f %6.1f %6s  %-22s %s | %s' % (x['name'], x['rep'], x['def_mm'], x['move_mm'], x['first_ms'], x['eyes'][:22], x['snd'][:90], x['hap'][:40]))
+    if caps:
+        try:
+            from PIL import Image
+        except ImportError:
+            print('no PIL, skip sheets'); return
+        groups = {}
+        for tg, url in caps:
+            if not url.startswith('data:'): continue
+            g = ''.join(ch for ch in tg.split('_')[0] if not ch.isdigit())
+            im = Image.open(io.BytesIO(base64.b64decode(url.split(',', 1)[1])))
+            groups.setdefault(g, []).append((tg, im))
+        for g, ims in groups.items():
+            w, h = ims[0][1].size
+            # 裁掉上下：只留中間 60%（史萊姆和窗台）
+            top, bot = int(h * .2), int(h * .85)
+            cw = w // 2
+            sheet = Image.new('RGB', (cw * len(ims), (bot - top) // 2), 'white')
+            for k, (tg, im) in enumerate(ims):
+                sheet.paste(im.crop((0, top, w, bot)).resize((cw, (bot - top) // 2)), (k * cw, 0))
+            fn = os.path.join(a.out, '%s_%s.jpg' % (tag, g)); sheet.save(fn, quality=85)
+        print('sheets ->', a.out)
+
+if __name__ == '__main__':
+    main()

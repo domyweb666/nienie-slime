@@ -1,0 +1,209 @@
+{
+ "principles": [
+  {
+   "principle": "先做『沒有目標也會一直想摸』的玩具，任務、收集、進度之後才談",
+   "why": "Gabler 等人的實驗遊戲專案把『Build the Toy First』列為開發規則：先做沒有目標、沒有輸贏的核心機制（Tower of Goo 一個人一週內做完，幾個月下載超過 10 萬）；同一份規則也寫了主題、美術、音樂救不了不好玩的機制。Will Wright 把自己的作品講成給玩家探索的小玩具宇宙，說 SimCity 一開始像火車模型，玩深了像園藝：照料、驚喜、拔草。Swink 建議先做一個只測基本互動好不好玩的測試場（他叫 Magic Garden）。對這隻：先問『所有系統都關掉，戳牠 30 秒好不好玩』。",
+   "source": "https://www.cs.hmc.edu/~markk/SWE_copies/gabler_prototyping.html ；https://www.gamestudies.org/0102/pearce ；https://www.gamedeveloper.com/game-platforms/feature-game-feel---the-secret-ingredient-"
+  },
+  {
+   "principle": "好玩來自還有沒摸透的規律，所有反應都被摸透就會無聊",
+   "why": "Koster《A Theory of Fun》把好玩定義成大腦吸收新規律時給的回饋，規律被掌握後就變無聊。市場上：Apptopia 統計 ASMR 主題手遊 2021 年第一季下載衝到 1.54 億後回落，說超休閒遊戲生命週期短、玩家玩膩就換下一款；2025 年全品類手遊第 7 天留存中位數不到 4%、前 10% 約 11 到 12%（GameAnalytics）。一週就刪，很可能是一週內就把所有反應看完了（這句是推論）。",
+   "source": "https://www.raphkoster.com/gaming/atof/theoryoffun.pdf ；http://apptopia.com/en/insights/asmr-mobile-games-increase-13-consecutive-quarters/ ；https://gamedevreports.substack.com/p/gameanalytics-mobile-and-pc-game"
+  },
+  {
+   "principle": "每個小動作都要換到大好幾倍的回饋，畫面、聲音、震動同一刻到",
+   "why": "Jonasson 與 Purho 在 GDC Europe 2012〈Juice It or Lose It〉現場把打磚塊遊戲逐步加料，示範補間、拉伸、擠壓讓物件看起來活著；Jonasson 的說法是最小輸入換最大輸出，好的東西會發出可愛的小聲音。Gabler 的規則：被碰到的東西要會彈、會晃、會出聲。Swink 談做一個『軟』的東西，要把畫面、聲音、觸覺線索列出來排序，可以拿水球當比較基準。",
+   "source": "https://gdcvault.com/play/1016487/Juice-It-or-Lose ；https://gamedeveloper.com/design/video-is-your-game-juicy-enough- ；https://www.cs.hmc.edu/~markk/SWE_copies/gabler_prototyping.html ；https://www.gamedeveloper.com/game-platforms/feature-game-feel---the-secret-ingredient-"
+  },
+  {
+   "principle": "回饋要看得出原因、跟材質一致，黏的東西不能用硬東西的動法",
+   "why": "Apple WWDC19〈Designing Audio-Haptic Experiences〉三原則：因果（看得出是什麼造成的）、和諧（觸覺、聲音、畫面對得上）、實用（有價值才加）。Folmer Kelly 在 GDC Europe 2014〈Don't Juice It or Lose It〉批評不看情境的特效會降低沉浸，例子是硬表面上的彈跳補間、不該有灰塵的地方冒灰塵。",
+   "source": "https://developer.apple.com/videos/play/wwdc2019/810 ；https://gdcvault.com/play/1020861/Don-t-Juice-It-or"
+  },
+  {
+   "principle": "手指會蓋住接觸的地方，反應要長在手指外面、大到看得見",
+   "why": "Vogel 與 Baudisch（CHI 2007 最佳論文 Shift）指出觸控螢幕的兩個問題：手指遮住目標、看不出手指哪一點算數。Touchy（Costes 等 2019）在手指下畫一個約手指兩倍大的白圈，只靠白圈縮小、拉長、滑動，14 位受試者排對軟硬三級的比例 85.7%、滑度 92.9%、黏度 78.6%。換算到這隻：身體約 3 公分（約 180 點），指尖 1.6 到 2 公分（約 96 到 120 點），一按就蓋掉身體寬度的 53% 到 67%，凹陷這類局部反應大多看不到，要靠整隻身體、對側、眼睛、往外傳的波來表現（換算與結論是推論）。",
+   "source": "https://projects.csail.mit.edu/hci-reading/papers/chi2007-vogel.pdf ；https://www.frontiersin.org/journals/ict/articles/10.3389/fict.2019.00001/full"
+  },
+  {
+   "principle": "溫柔撫摸的速度是每秒 1 到 10 公分，每秒 3 公分附近最舒服",
+   "why": "Löken 等 2009（Nature Neuroscience）量到 C 觸覺纖維對每秒 1 到 10 公分的輕刷反應最強，受試者也把這段速度評為最舒服；後續研究多用每秒 3 公分當最佳值，並指出父母摸嬰兒時自然就用這種慢速（Croy 等 2017 回顧）。換算這支手機約每秒 60 到 600 點，3 公分約 180 點。任務背景說揉的門檻是每秒 2.9 公分，等於把最舒服的那段切掉大半。手指在玻璃上摸跟皮膚被摸不完全一樣，數字要真機驗（推論）。",
+   "source": "https://pubmed.ncbi.nlm.nih.gov/19363489/ ；https://pmc.ncbi.nlm.nih.gov/articles/PMC6968959/"
+  },
+  {
+   "principle": "同一個刺激一直重複會膩，連最舒服的撫摸也一樣，要靠變化和段落撐住",
+   "why": "Triscoli 等〈Touch Satiety〉：每秒 3 公分連刷 40 下，喜歡與想要的分數每下約降 0.02；只刷同一速度約 50 分鐘，降得更快、最後略低於中性。遊戲音效的老問題是同一個音一模一樣重複（機槍效應），Game Developer 說隨機變音高能自然減少重複感，論壇常見起手值是音高 0.9 到 1.1 倍、音量 0.5 到 1；Unity 的隨機容器內建『全部播過才重複』。Slime Rancher 的 Popovich 說同一音效同時播放的數量永遠比你想的少。",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4236195/ ；https://gamedeveloper.com/audio/the-power-of-pitch-shifting ；https://blitz-community.github.io/blitzbasic-backup/forums/monkey-discussion/208927.html ；https://docs.unity.com/en-us/engine/current/manual/audio/random-container/ui ；https://gamedeveloper.com/audio/using-sound-design-to-give-i-slime-rancher-i-charm-without-getting-too-gooey"
+  },
+  {
+   "principle": "活的感覺來自牠有自己的主意，而且看著你",
+   "why": "LocoRoco 的河野力說 LocoRoco 常常不照你想的做，是刻意的實驗；玩家也不直接操作牠們，是轉動整個世界。Qoobo 是沒有頭、沒有臉的貓尾巴抱枕，摸越用力尾巴搖越大，放太久沒人摸會自己隨機搖。會跟著受試者視線看同一個東西的機器人，被評得比較討喜、比較像人（32 人，類人程度中位數 15 比 13；15 人明確偏好它、4 人偏好另一台）。任天堂紺野秀樹說 nintendogs + cats 的狗有了眼球，看得出牠在看什麼。",
+   "source": "https://www.gamedeveloper.com/design/the-thoughtful-design-of-locoroco-tsutomu-kouno-speaks ；https://en.wikipedia.org/wiki/LocoRoco ；https://www.engadget.com/2017-10-04-qoobo-cat-tail-cushion-therapy-robot.html ；https://www.frontiersin.org/articles/10.3389/fpsyg.2018.00070/full ；https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Nintendo-3DS/Vol-1-And-That-s-How-the-Nintendo-3DS-Was-Made/7-New-Nintendogs/7-New-Nintendogs-229748.html"
+  },
+  {
+   "principle": "『記得你』要讓人在下一次打開時看到自己的影響",
+   "why": "Sony aibo 官方說明：個性是從跟主人的互動與經驗長出來的，會偏黏人或偏野，主人改變對待方式還會再變。Furby 一開始只講 Furby 語，英文詞其實預先存好、照時間慢慢放出來，使用者卻覺得是自己教的；發明人 Caleb Chung 說他們做的是讓人接受它是一種小生命的平衡的生命幻覺。自決理論（Ryan、Rigby、Przybylski 2006）把遊戲的吸引力歸到自主、勝任、關係三種需求被滿足。",
+   "source": "https://helpguide.sony.net/aibo/ers1000/v1/en/contents/TP0001970096.html ；https://en.wikipedia.org/wiki/Furby ；https://spectrum.ieee.org/furby-toy ；https://www.deseret.com/2006/10/15/19979298/inventor-of-furby-trots-out-pleo/ ；https://link.springer.com/content/pdf/10.1007%2Fs11031-006-9051-8.pdf"
+  },
+  {
+   "principle": "不懲罰缺席，讓人自己回來",
+   "why": "Ludus Novus 評貓咪後院：沒有計時器、沒有推播，冷落只會少拿一點東西、沒有罪惡感，結論是原諒玩家漂走。Zagal 等 2013 把 FarmVille 作物超時枯萎歸為黑暗模式 Playing by Appointment：逼玩家照遊戲時間表過生活；同篇也說時間綁定的內容只要不影響進度（夜間才出現的寶可夢、動森特定日子才來賣衣服的 Gracie）就不算黑暗。Project Horseshoe 2017 的舒適感三要素：安全（身體、情緒、社交風險降到最低）、富足（基本需求已滿足）、柔和（刺激溫和）。",
+   "source": "https://ludusnovus.net/2015/07/30/the-feline-grace-of-neko-atsume ；https://gup.ub.gu.se/file/101018 ；https://80.lv/articles/using-coziness-in-game-design"
+  },
+  {
+   "principle": "驚喜放在牠的反應裡，用固定、找得到的規則觸發，機率抽獎和稀有度不要碰",
+   "why": "Bandai ∞プチプチ 只做壓破泡泡一件事，每壓 100 下隨機放門鈴、狗叫、放屁等 4 種特別音效之一（AIR 版每 50 下 7 種），觸發點固定、內容隨機，沒有貨幣、沒有收集。對照 Bongo Cat：每玩 30 分鐘掉一個寶箱，普通 90%、罕見 9.5%、稀有 0.49%、史詩 0.01%，道具能在 Steam 市場賣錢（一個咕咕鐘 13.5 美元），引來洗道具的機器人。Zendle 與 Cairns 2018：開箱花越多的人，問題賭博越嚴重（因果方向未定）。",
+   "source": "https://en.wikipedia.org/wiki/Mugen_Puchipuchi ；https://bo3.gg/games/articles/bongo-cat-all-items-and-item-drop-chances ；https://www.gamepressure.com/newsroom/bongo-cat-now-has-more-players-than-banana-clicker-but-the-realit/z97d86 ；https://eprints.whiterose.ac.uk/139116/"
+  },
+  {
+   "principle": "一段體驗被記住的，是最強的那一下和最後那一下",
+   "why": "Kahneman 等 1993 大腸鏡研究：事後評價主要由最難受的時刻和最後時刻預測；Redelmeier 等 2003 隨機試驗在結尾多加一段較不難受的時間，改變了病人事後的記憶。邊界：一整天這種長經驗不一定照這條走（Miron-Shatz）。用在這隻：每一次揉、拉、戳要有一個明確高峰，放手那一下要是最好的結尾（應用是推論）。",
+   "source": "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule ；https://sparq.stanford.edu/sites/g/files/sbiybj19021/files/media/file/redelmeier_et_al._2003_-_memories_of_colonoscopy.pdf"
+  },
+  {
+   "principle": "越可愛越想捏",
+   "why": "Yale 的 Dyer 與 Aragón 在 2013 年 SPSP 年會發表：看可愛動物投影片的人平均捏破 120 顆氣泡紙泡泡，看好笑動物的 80 顆，中性的略多於 100 顆。Glocker 2009（122 人）：圓臉、高額頭、大眼睛、小鼻子小嘴的嬰兒臉被評得更可愛。這隻沒有嘴、只有眼睛，可愛程度主要靠眼睛的大小、位置和身體的圓（推論）。",
+   "source": "https://www.livescience.com/26452-why-we-go-crazy-for-cuteness.html ；https://pmc.ncbi.nlm.nih.gov/articles/PMC3260535"
+  },
+  {
+   "principle": "『完成』撐得比『新鮮』久，而且完成可以做得很小",
+   "why": "Alexandrovsky 等 2021〈Serious Snacking〉把同一款手機遊戲做成 6 個版本：加新鮮感、獎勵、等待的版本頭幾天玩很多、很快流失；加『完成』的版本撐約 20 到 25 天，其他約 10 天（99 人、三週，樣本小）。每日任務在不做清單上，所以完成要做在單次互動裡，例如泡泡戳完、顏色揉勻（後半是推論）。UCLA 的研究（1.5 萬名玩家）：拿到新角色後下一週遊玩時間多約 33%，新鮮感有效但短。",
+   "source": "https://www.gameanalytics.com/blog/how-to-encourage-more-snacking-and-less-feasting ；https://anderson-review.ucla.edu/what-drives-engagement-in-116-billion-mobile-gaming-industry"
+  },
+  {
+   "principle": "門檻低、上限高、牆要寬：同一個玩具要撐得起很多種玩法",
+   "why": "Papert 提出工具要低地板、高天花板，Resnick 再加上寬牆：支援很多不同種類的作品與玩法（Scratch，CACM 2009）。對應到這隻：拉、壓、揉、推、搔癢、敲節奏、傾斜手機，每一種都要有自己一整套反應；七種動作裡只有一兩種好玩，整個玩具就窄了（推論）。",
+   "source": "https://web.media.mit.edu/~mres/papers/Scratch-CACM-final.pdf"
+  },
+  {
+   "principle": "紓壓的聲音和畫面：脆的聲音、慢動作、被關注",
+   "why": "Barratt 與 Davis 2015（PeerJ，475 位自述有 ASMR 的人）：觸發因素依序是耳語 75%、被關注 69%、脆的聲音 64%、慢動作 53%；70% 用 ASMR 紓壓、82% 用來助眠。真實史萊姆影片的 slimer 常提泡泡多的、脆的泡沫粒、亮面的史萊姆各有各的聲音（VICE）。這隻沒有嘴、不能耳語，能用的是脆的接觸音、慢動作、眼睛看你（推論）。",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4380153/ ；https://www.vice.com/en/article/we-talked-to-instagrams-most-popular-slimers/"
+  }
+ ],
+ "mechanics": [
+  {
+   "mechanic": "捏的時候把牠拿到眼前：手指按住牠超過約 0.3 秒，鏡頭以手指位置為中心推近，身體佔畫面寬 6 到 8 成（約 4 到 5 公分），放手 1 到 2 秒後慢慢退回窗台全景",
+   "example": "Super Slime Simulator（App Store 4.7 分、42.3 萬則評分）的玩家評論主動要求全螢幕、罐子裡、桌上三種顯示方式，玩家在意史萊姆在畫面上有多大。沒有找到窗台寵物類產品這樣做的直接例子。",
+   "why_fun": "現在身體約 3 公分、指尖 1.6 到 2 公分，一按就蓋掉一半以上；推近到 4 到 5 公分後手指只蓋掉三到五成，同一套物理露在手指外面的變形大約多一倍，任務背景說的多數反應不到 1 毫米可以直接放大。",
+   "fits_constraints": "不衝突不做清單。注意 lessons 第 44、48、74 條：手指底下的畫面不能滑，推近要以手指為中心、手指指著的那一點在畫面上不動；推近時窗景（要賣的東西）會被裁掉，時間要短。跟現有『形狀變大鏡頭拉遠』方向相反，觸發條件要分開。整條是推論。",
+   "source": "推論（依據：https://projects.csail.mit.edu/hci-reading/papers/chi2007-vogel.pdf ；https://www.frontiersin.org/journals/ict/articles/10.3389/fict.2019.00001/full ；https://apps.apple.com/us/app/super-slime-simulator/id1375330146）"
+  },
+  {
+   "mechanic": "揉進空氣、戳破泡泡：揉、對折、把拉長的那條壓回身體時，身體裡包進 3 到 8 顆看得到的小氣泡（直徑約 2 到 4 毫米、約 12 到 24 點，畫在身體外圈手指蓋不到的地方）；手指壓到一顆就啵一聲、iPhone 輕敲一下、表面凹一點；最後一顆破掉時牠舒服地抖一下、眼睛 ∩。畫面不顯示數字",
+   "example": "slimer 說泡泡多的史萊姆、脆的泡沫粒（crunchy floam）、亮面史萊姆各有各的聲音迷（VICE 訪談）；Bandai ∞プチプチ 8 顆按鈕只做壓破泡泡這件事，維基百科引用的報導標題寫賣超過 200 萬個；Super Slime Simulator 把 popping 跟拉、壓、揉並列為核心玩法。",
+   "why_fun": "泡泡是你自己揉進去的，因果一看就懂；數量有限，戳完就有一個收尾。Serious Snacking 研究裡『完成』類機制讓人回來約 20 到 25 天，新鮮感、獎勵類約 10 天。",
+   "fits_constraints": "不衝突：沒有收集、沒有每日任務、不顯示計數。依 CLAUDE.md，目前只有『拉過冒小氣泡』的聲音，沒有看得到、戳得破的泡泡。泡泡大小要量畫面上幾毫米（lessons 第 70 條）。套到這隻好不好玩是推論。",
+   "source": "https://www.vice.com/en/article/we-talked-to-instagrams-most-popular-slimers/ ；https://en.wikipedia.org/wiki/Mugen_Puchipuchi ；https://apps.apple.com/us/app/super-slime-simulator/id1375330146 ；https://www.gameanalytics.com/blog/how-to-encourage-more-snacking-and-less-feasting"
+  },
+  {
+   "mechanic": "拉絲、啪一聲彈回：手指離開或往外扯時，接觸點先黏住、拉出一條細絲（約 1 到 1.5 公分），超過就啪地斷開、細絲彈回身體；斷的那一刻配一個短而脆的音和一下輕震。斷掉的東西一律回到身體，不掉黏液、不分成兩隻",
+   "example": "Touchy 的 Stick 效果：游標先像一端被釘住那樣拉長，到變形上限才滑走，14 人實驗有 78.6% 把三級黏度排對；VICE 的作者描述看人把含泡沫的史萊姆拉開時，身體的緊繃跟著流出去。",
+   "why_fun": "先累積張力、再一次放掉，是史萊姆影片最常見的爽點；平的玻璃也能靠畫面做出黏的感覺。",
+   "fits_constraints": "注意：多米 12-15 取消『拉成兩隻』、v2.31 刪掉黏液，這裡只做彈回。CLAUDE.md 的手感參數有『26 黏連』，可能已經有一部分，先查預設值是不是開著（lessons 第 94 條）。",
+   "source": "https://www.frontiersin.org/journals/ict/articles/10.3389/fict.2019.00001/full ；https://www.vice.com/en/article/we-talked-to-instagrams-most-popular-slimers/"
+  },
+  {
+   "mechanic": "揉出大理石紋：身體裡藏一道第二顏色或一點亮片，揉的時候跟著手指被拉成大理石紋，揉越久越勻，約 20 到 40 下揉勻變成均勻的新色調；下次打開回到原本的分層，可以再揉一次",
+   "example": "VICE 訪談的 slimer 說把色素揉進史萊姆、看到成品特別療癒；維基百科 oddly satisfying 的常見類別有混顏料、亮片史萊姆；Super Slime Simulator 有付費項目 Unlimited Color Blends（US$5.99），評論裡有人要雙色、分層的史萊姆。",
+   "why_fun": "揉的痕跡出現在整隻身體上，不會被手指擋住；從亂到勻有看得到的進度和完成。",
+   "fits_constraints": "不衝突；不做成解鎖顏色或色票圖鑑（集滿）。E3『熟了顏色偏暖』已經在用顏色，兩者要分開。十隻裡有湯圓、珍奶這類有內餡的，可能可以直接拿內餡當第二顏色（推論）。",
+   "source": "https://www.vice.com/en/article/we-talked-to-instagrams-most-popular-slimers/ ；https://en.wikipedia.org/wiki/Oddly_satisfying_videos ；https://apps.apple.com/us/app/super-slime-simulator/id1375330146"
+  },
+  {
+   "mechanic": "同一個動作重複會升級成一段有結尾的小劇情：戳 1 到 3 下縮一下；4 到 7 下越來越扁、眼睛 > <；8 到 12 下之間某一下（每次不同）來一個大反應（整團彈高、轉半圈、噗一聲吐氣），然後回原形看著你。停手 5 秒歸零",
+   "example": "Talking Tom Cat 的商店頁寫 Keep poking and discover hidden reactions、Try poking him 100 times. We dare you（4.2 分，15.8 萬則評分）；∞プチプチ 每壓 100 下放一個特別音效。",
+   "why_fun": "有開頭、累積、高峰、結尾，剛好是高峰與結尾法則要的形狀；大反應在第幾下不固定，會想再來一次。",
+   "fits_constraints": "不衝突。現有『1 秒內戳 3 下閃開』和『戒』可以當前段；大反應要好笑、不能像受傷，戒照現行 3 分鐘退一半，不留到下次。",
+   "source": "https://apps.apple.com/us/app/id377194688 ；https://en.wikipedia.org/wiki/Mugen_Puchipuchi ；https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule"
+  },
+  {
+   "mechanic": "聲音每次都不太一樣、而且脆：每種接觸音準備 3 到 5 個版本，洗牌播放、不連續重複；每次音高隨機約 ±5 到 10%、音量小幅浮動；同一種音同時最多 2 到 3 個；接觸音用短而脆的顆粒，避開像身體排泄的濕聲",
+   "example": "Game Developer〈The Power of Pitch Shifting〉：隨機變音高能自然減少重複感；論壇常見起手值是音高 0.9 到 1.1 倍、音量 0.5 到 1；Unity Audio Random Container 有 Shuffle（全部播過才重複）；Slime Rancher 一開始就讓黏液接觸聲遠離像身體排泄的聲音，並限制同一音效同時播放數。",
+   "why_fun": "一模一樣的聲音重複幾十次就變噪音；每一下都有一點不同，聽起來才像真的碰到一團東西。ASMR 自述者有 64% 會被脆的聲音觸發。",
+   "fits_constraints": "不衝突。CLAUDE.md 的 v2 分層已寫『每層獨立浮音高』，要量實際浮動幅度和版本數夠不夠耳朵分得出來；ElevenLabs 每種生 4 個版本的流程可以直接當多版本來源。",
+   "source": "https://gamedeveloper.com/audio/the-power-of-pitch-shifting ；https://blitz-community.github.io/blitzbasic-backup/forums/monkey-discussion/208927.html ；https://docs.unity.com/en-us/engine/current/manual/audio/random-container/ui ；https://gamedeveloper.com/audio/using-sound-design-to-give-i-slime-rancher-i-charm-without-getting-too-gooey ；https://pmc.ncbi.nlm.nih.gov/articles/PMC4380153/"
+  },
+  {
+   "mechanic": "不寫在畫面上、但每次都能重現的手勢秘密 5 到 10 個，例如：繞著牠畫 3 圈，牠跟著轉到頭暈；兩指從兩側輕捏 3 秒，牠被擠成方形撐一下再彈回；按住不動 10 秒，牠在你指頭上睡著；輕拍頂端 2 下，牠彈起來。沒有成就表、沒有『已發現 3/10』",
+   "example": "Hidden Folks 幾乎每個可點的東西都有開發者用嘴巴配的音效，他說玩家可以什麼都點、沒有懲罰；Talking Tom 的隱藏反應；Petting Zoo by C. Niemann 21 隻動物各有一整章手繪動畫，商店頁寫摸摸點點、看牠們怎麼反應（4.7 分）。",
+   "why_fun": "還有沒摸透的東西就還好玩（Koster）；能重現，才能講給朋友聽、當面示範。",
+   "fits_constraints": "不衝突：不做清單（避開集滿）、不加拍照錄影分享。Hidden Folks 發現一扇門能開，玩家就以為每個像門的都能開，所以相近的手勢也要有一點小反應。新手勢要拿點、按、揉、摸、捏各跑一次看副作用（lessons 第 71 條）。",
+   "source": "https://gamedeveloper.com/design/building-thousands-of-tiny-interactions-into-i-hidden-folks-i- ；https://apps.apple.com/us/app/id377194688 ；https://apps.apple.com/us/app/petting-zoo-by-c-niemann/id602773895"
+  },
+  {
+   "mechanic": "摸的甜蜜速度和摸到滿足的收尾：摸／揉的判定改成每秒 1 到 10 公分（約 60 到 600 點／秒），每秒 3 公分（約 180 點）回應最大、往兩邊遞減；同一種摸連續約 40 下進下一段（整團攤成一灘、呼嚕最大、眼睛 ∩），再過幾秒牠自己大吐一口氣、縮回來看你，當成這次撫摸的結尾",
+   "example": "Löken 2009：C 觸覺纖維在每秒 1 到 10 公分反應最強，也被評為最舒服；父母摸嬰兒自然用慢速；同一速度刷 40 下喜歡程度慢慢下降。Qoobo 摸越用力尾巴搖越大。",
+   "why_fun": "人想溫柔摸東西時手就是這個速度，判定對了，摸才會常常有回應；高峰之後給收尾，記住的是最舒服那一下。",
+   "fits_constraints": "不衝突；直接對應 lessons 第 69 條（每秒 2.9 公分門檻）。手指在玻璃上摸跟皮膚被摸不完全一樣，40 下、3 公分都只是起點，要真機驗（推論）。",
+   "source": "https://pubmed.ncbi.nlm.nih.gov/19363489/ ；https://pmc.ncbi.nlm.nih.gov/articles/PMC6968959/ ；https://pmc.ncbi.nlm.nih.gov/articles/PMC4236195/ ；https://www.engadget.com/2017-10-04-qoobo-cat-tail-cushion-therapy-robot.html"
+  },
+  {
+   "mechanic": "牠有自己的主意：每 5 到 10 次互動有 1 次照自己的意思回應，每次 0.5 到 1 秒、不擋你要做的事。被拖時先賴一下才跟；手指要離開時伸偽足勾住半秒；偶爾把窗台上的小東西推下去再回頭看你",
+   "example": "河野力說 LocoRoco 常常不照你想的做，是刻意的實驗；Desktop Goose 會搶游標、把迷因拖進畫面，你關掉牠還會生氣；Qoobo 放太久沒人摸，尾巴會自己隨機搖。",
+   "why_fun": "完全照做的東西像工具；偶爾小小違抗，才看得出牠有自己的意思，你和牠之間有一點拉扯。",
+   "fits_constraints": "不衝突，但 Desktop Goose 是惡搞路線，紓壓產品只能取很小的量。CLAUDE.md 寫脾氣學貓，推東西下桌是貓的招牌行為；推擺飾目前只有網頁版有擺飾物理。",
+   "source": "https://www.gamedeveloper.com/design/the-thoughtful-design-of-locoroco-tsutomu-kouno-speaks ；https://pcgamer.com/the-horrible-goose-can-now-live-on-your-desktop-and-steal-your-cursor ；https://www.engadget.com/2017-10-04-qoobo-cat-tail-cushion-therapy-robot.html"
+  },
+  {
+   "mechanic": "眼睛先預期、再反應：手指落在牠旁邊（還沒碰到）時眼睛先睜大、轉向手指；碰到瞇一下；放手後看你（畫面正前方）0.5 到 1 秒再回去東看西看。眼睛做大一點、位置偏低，身體輪廓偏圓",
+   "example": "World of Goo 的 goo 球：游標經過時眼睛睜大、帶著期待，放下時開心尖叫一聲再噗一下（The Escapist 評論）；紺野秀樹說 nintendogs + cats 的狗有了眼球，看得出在看什麼；會跟著你視線看的機器人被評得較討喜；Glocker 2009：大眼、圓臉的嬰兒臉被評得更可愛。",
+   "why_fun": "碰之前先有預期，接下來的反應更有份量；看著你，肢體動作才會被讀成『對你做的』（lessons 第 66 條踩過這一層）。",
+   "fits_constraints": "不衝突（眼睛可以）。v2.23 起已有看手指、看你、眨眼；可補的是碰到前的預期和眼睛比例。",
+   "source": "https://escapistmagazine.com/?p=51169 ；https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Nintendo-3DS/Vol-1-And-That-s-How-the-Nintendo-3DS-Was-Made/7-New-Nintendogs/7-New-Nintendogs-229748.html ；https://www.frontiersin.org/articles/10.3389/fpsyg.2018.00070/full ；https://pmc.ncbi.nlm.nih.gov/articles/PMC3260535"
+  },
+  {
+   "mechanic": "跨次記得你，只累積不衰減：你上次敲給牠的節奏，下次打開牠用同一個節奏跟你打招呼；你最常揉的那一面，牠休息時轉向你、看起來比較軟；你多半溫柔或多半愛鬧，牠慢慢偏黏人或偏調皮，兩種都好玩、沒有一種是懲罰",
+   "example": "Sony aibo：個性從跟主人的互動長出來，偏黏人或偏野，主人改變對待方式還會再變；Furby：英文詞預先存好、照時間慢慢放出來，使用者覺得是自己教會的；LOVOT 的行為依每個主人的互動而不同；紺野秀樹說小狗會反映每個玩家的個性。",
+   "why_fun": "『你捏牠牠會記得你』是這個產品的一句話定位；下次打開就看到自己留下的痕跡，是陪伴感的來源（自決理論的關係感）。",
+   "fits_constraints": "符合定位。目前印象只活在這一次打開（CLAUDE.md），README 提過『熟跨天』要搬手機。記憶不能因為你沒來而減少，否則就變成『你沒來會怎樣』。節奏招呼可以建在現有的 C6『照你的節奏回你』上。",
+   "source": "https://helpguide.sony.net/aibo/ers1000/v1/en/contents/TP0001970096.html ；https://en.wikipedia.org/wiki/Furby ；https://japanupclose.web-japan.org/tech/t20190125_2.html ；https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Nintendo-3DS/Vol-1-And-That-s-How-the-Nintendo-3DS-Was-Made/7-New-Nintendogs/7-New-Nintendogs-229748.html ；https://link.springer.com/content/pdf/10.1007%2Fs11031-006-9051-8.pdf"
+  },
+  {
+   "mechanic": "你不在時牠過自己的日子，回來看得到痕跡：沒開 app 時牠照自己的作息換姿勢和位置（睡在窗台另一頭、貼著玻璃、縮成一顆），玻璃上留一兩個淡淡的黏印可以用手指擦掉；你回來時牠慢慢醒、先看你。不給東西、不算數、不顯示離開了幾天",
+   "example": "貓咪後院的貓在你不在時來，回來才看得到誰來過、留下小魚或紀念品，沒有計時器和推播，冷落只少拿一點東西；nintendogs + cats 的小狗會在你不在時帶禮物回來；Shimeji 類桌面寵物會爬視窗邊框，Shijima 的說明還寫你沒在看時牠們可能會分裂。",
+   "why_fun": "讓人想打開看牠剛剛在幹嘛，回來那一刻有小驚喜，你不需要負責任何事。擦掉玻璃上的痕跡也是一個小小的清潔爽點（oddly satisfying 有高壓清洗這一類）。",
+   "fits_constraints": "注意：多米 11-24 把『走路帶東西回來』整段關掉，這裡只留姿勢與痕跡、不給東西；不能出現等你、難過的樣子（不做清單）。黏印與擦掉是推論。",
+   "source": "https://ludusnovus.net/2015/07/30/the-feline-grace-of-neko-atsume ；https://en.wikipedia.org/wiki/Neko_Atsume ；https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Nintendo-3DS/Vol-1-And-That-s-How-the-Nintendo-3DS-Was-Made/7-New-Nintendogs/7-New-Nintendogs-229748.html ；https://pixelomer.itch.io/shijima ；https://en.wikipedia.org/wiki/Oddly_satisfying_videos"
+  },
+  {
+   "mechanic": "窗外壞天氣、窗內安全：下雨、遠雷時（現有環境音事件），牠往窗內、往你最後摸的位置挪一點；你的手指在旁邊，牠貼過來，摸一下就放鬆呼嚕；你不理牠，幾秒後牠自己縮成一團睡回去",
+   "example": "Project Horseshoe 2017 的舒適感報告說威脅放在安全空間外面，裡面反而更舒服，例子就是窗外冷雨讓讀書角更暖，也建議放一個放鬆的守護者角色；ASMR 自述者 69% 會被『被關注』觸發。",
+   "why_fun": "窗景本來就是要賣的東西，天氣變成牠情緒的來源，你變成牠安心的對象，一次就有一小段故事。",
+   "fits_constraints": "注意『要照顧』在不做清單：不安撫也不會怎樣，幾秒後自己好；只在 app 開著時發生，不發通知。",
+   "source": "https://80.lv/articles/using-coziness-in-game-design ；https://pmc.ncbi.nlm.nih.gov/articles/PMC4380153/"
+  },
+  {
+   "mechanic": "傾斜手機讓牠在窗台上流動：手機往左右傾，牠往低的那邊慢慢流、撞到窗框壓扁再彈回、可以貼著玻璃慢慢滑下來；回正就流回來",
+   "example": "LocoRoco 整個玩法是轉動世界讓角色滾，河野力把按鈕減到一個；Shimeji 類桌面寵物會爬視窗邊框，可以抓起來丟、帶慣性。",
+   "why_fun": "用整支手機去推牠，是手指以外的第二種身體動作，而且手不會擋住牠。",
+   "fits_constraints": "README 已列『傾斜與黏牆』提案等多米點頭；不做清單有『地面』，窗台是現有場景，仍要多米確認算不算。搖手機已經用在『變霧』，傾斜要跟搖分開判定。",
+   "source": "https://en.wikipedia.org/wiki/LocoRoco ；https://www.gamedeveloper.com/design/the-thoughtful-design-of-locoroco-tsutomu-kouno-speaks ；https://chromewebstore.google.com/detail/gohjpllcolmccldfdggmamodembldgpc"
+  },
+  {
+   "mechanic": "同一隻的手感偶爾換一種狀態，跟天氣或時間走：下雨天比較 Q、會晃；晴天比較亮；晚上比較軟黏；被揉很久像奶油。狀態會自己回去，沒有圖鑑、沒有解鎖、錯過也沒損失",
+   "example": "Super Slime Simulator 把透明、牛奶、金屬、果凍等材質各配不同觸感、聲音、行為，評論有人要可以調軟硬和晃動；slimer 說不同史萊姆的聲音各有愛好者（VICE）；UCLA 研究：拿到新角色後下一週遊玩時間多約 33%。",
+   "why_fun": "同一個動作摸到不一樣的手感，就多一樣要摸透的東西；跟現實時間綁，今天打開會有一點不同。",
+   "fits_constraints": "注意集滿：不做清單、不做稀有度。Zagal 等說時間綁定只要不影響進度就不算黑暗模式，所以要是可有可無的小變化。十隻各有材質是不同隻，這裡是同一隻的狀態起伏。",
+   "source": "https://apps.apple.com/us/app/super-slime-simulator/id1375330146 ；https://www.vice.com/en/article/we-talked-to-instagrams-most-popular-slimers/ ；https://anderson-review.ucla.edu/what-drives-engagement-in-116-billion-mobile-gaming-industry ；https://gup.ub.gu.se/file/101018"
+  }
+ ],
+ "pitfalls": [
+  "廣告與付費牆打斷紓壓：Super Slime Simulator（4.7 分、42.3 萬則評分）的評論抱怨每填滿兩次金幣條就跳一支長廣告，讓人放鬆不下來；另一則說一開始好玩但撐不久、動得不真實、幾乎每個動作後都有兩支廣告，最後刪掉。它的全部解鎖賣 US$39.99。https://apps.apple.com/us/app/super-slime-simulator/id1375330146",
+  "只靠新鮮感：ASMR 主題手遊 2021 年第一季下載衝到 1.54 億後回落，Apptopia 說超休閒遊戲生命週期短、玩膩就換下一款；Serious Snacking 研究中靠新鮮感、獎勵、等待的版本頭幾天很熱、約 10 天就散。http://apptopia.com/en/insights/asmr-mobile-games-increase-13-consecutive-quarters/ ；https://www.gameanalytics.com/blog/how-to-encourage-more-snacking-and-less-feasting",
+  "可愛但重複：LocoRoco 的畫面和音樂一面倒被稱讚，評論同時常說玩法重複、太簡單、太短；可愛撐不起一直回來。https://en.wikipedia.org/wiki/LocoRoco",
+  "懲罰缺席造成罪惡感：1997 年電子雞死掉讓孩子大哭，《紐約時報》引述心理學家說它造成真實的失落與哀悼；動物森友會離開兩個月，島上長滿雜草、家裡有蟑螂被扣分、有村民變得沒安全感；FarmVille 作物超時枯萎被 Zagal 等歸為黑暗模式。https://www.smithsonianmag.com/innovation/keeping-tamagotchi-alive-180979264/ ；https://kotaku.com/what-happens-when-you-abandon-your-animal-crossing-new-1844574997 ；https://gup.ub.gu.se/file/101018",
+  "會斷掉的連續紀錄：Silverman 與 Barasch 2023（Journal of Consumer Research，7 個研究）發現紀錄上顯示連續斷掉，之後投入就下降，Barasch 說人會直接流失；斷了可以補救時影響變小。『連續紀錄』在待決定清單，若要做，只記做過的、斷了不歸零、不顯示斷掉。https://www.colorado.edu/business/news/2023/04/20/research-streaks-marketing-tech-barasch",
+  "稀有度與交易：Bongo Cat 每 30 分鐘掉寶、稀有度從 90% 到 0.01%，道具能在 Steam 市場賣錢，引來洗道具的機器人；開箱花費與問題賭博嚴重度相關（Zendle & Cairns 2018）。扭蛋在不做清單。https://bo3.gg/games/articles/bongo-cat-all-items-and-item-drop-chances ；https://www.gamepressure.com/newsroom/bongo-cat-now-has-more-players-than-banana-clicker-but-the-realit/z97d86 ；https://eprints.whiterose.ac.uk/139116/",
+  "推播與升級提示把陪伴變成工作：Slate 2026 的 Finch 評測者勾完目標就被新冒險、商店優惠、朋友動態等通知淹沒，小鳥還問她要不要升級（每月 US$9.99），她覺得自己在表演健康，約六週後刪掉，刪完鬆一口氣。https://slate.com/technology/2026/09/finch-app-self-care-wellness-review.html",
+  "會傷心的寵物：Pleo 被冷落時會低下頭和尾巴表示難過（Fox News 2006 報導），電子雞會死；這類設計直接違反『你沒來牠也不會怎樣』。https://www.foxnews.com/story/cuddly-robot-dinosaur-star-of-tech-showcase",
+  "跟材質不合的特效：Folmer Kelly 舉例硬表面上的彈跳補間、不該有灰塵的地方冒灰塵會降低沉浸；在一團黏液上加星星、閃光、畫面震動，也會破壞『這是一團黏東西』的感覺（後半推論）。https://gdcvault.com/play/1020861/Don-t-Juice-It-or",
+  "主題和美術救不了不好玩的核心：Gabler 實驗遊戲專案的規則寫美術、音樂、聯名都救不了不好玩的機制；換窗景、加角色之前，先確認戳牠本身好玩。https://www.cs.hmc.edu/~markk/SWE_copies/gabler_prototyping.html",
+  "聲音疊太多：Slime Rancher 的 Popovich 說獨立開發者最常失手的是沒限制同一音效同時播放數，疊起來越來越大聲、聽了累。https://gamedeveloper.com/audio/using-sound-design-to-give-i-slime-rancher-i-charm-without-getting-too-gooey",
+  "反應藏在手指下面：觸控螢幕手指會遮住接觸點（Vogel & Baudisch 2007），任務背景量到多數反應在手機上不到 1 毫米；在 3 公分的身體上做局部小反應，使用者等於沒看到。https://projects.csail.mit.edu/hci-reading/papers/chi2007-vogel.pdf",
+  "互動期待不一致：Hidden Folks 開發者發現一扇門能開，玩家就以為每個像門的東西都能開；同一類手勢只有一部分有反應，會讓人覺得壞掉（後半推論）。https://gamedeveloper.com/design/building-thousands-of-tiny-interactions-into-i-hidden-folks-i-",
+  "惡作劇過量：Desktop Goose 會搶游標、拖迷因、你關掉還生氣，PC Gamer 評測者寫稿時一直被搶游標；當玩笑有趣，放進紓壓產品就是干擾，違抗只能小、只能短（後半推論）。https://pcgamer.com/the-horrible-goose-can-now-live-on-your-desktop-and-steal-your-cursor",
+  "摸的判定太窄：人溫柔摸的速度是每秒 1 到 10 公分（Löken 2009），任務背景說揉的門檻是每秒 2.9 公分、一般的揉完全觸發不了，玩家會以為牠對摸沒反應。https://pubmed.ncbi.nlm.nih.gov/19363489/"
+ ],
+ "summary": "先修每一下的手感：反應用整隻身體、眼睛和手指外面的地方表現（必要時捏的時候把牠拉近到 4 到 5 公分寬），摸的判定放寬到每秒 1 到 10 公分、3 公分回應最大，聲音每次換版本、音高浮動 5 到 10%，同一個音同時最多兩三個。再補還沒摸透的東西：揉進去的泡泡可以一顆顆戳破、拉到極限的細絲會啪一聲彈回、同一個動作重複會升級到一次大反應再收尾、加幾個不寫出來但每次都能重現的手勢秘密，驚喜只放在牠的反應裡，抽獎、稀有度、收集清單都不做。最後讓「記得你」跨次看得到、又不懲罰缺席：你的節奏和習慣變成牠下次打招呼的方式和個性，你不在時牠自己換姿勢過日子，不推播、不倒數、不做會斷掉的連續紀錄。"
+}
