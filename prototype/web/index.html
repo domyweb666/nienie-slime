@@ -1004,7 +1004,7 @@ function twinStep(dt){const b=B2;if(!b.on){splitKStep(dt);return}
     if(!b.fg.size&&t-b.idle>mat.rejoin&&!b.hide){const [bx,by]=twinCenter(),dx=globalC.xc-bx,dy=SILL.on?0:globalC.yc-by,l=Math.hypot(dx,dy)||1,ph=Math.sin((t-b.idle)*5),p=Math.max(0,ph);   // 沒人碰 rejoin 秒：一縮一衝爬回去
       twinMove(dx/l*R*1.3*p*p*dt,dy/l*R*1.3*p*p*dt);b.ax=dx/l;b.ay=dy/l;ta=1+.1*ph;tp=1/ta}
     const k=1-Math.exp(-dt/.08);b.qa+=(ta-b.qa)*k;b.qp+=(tp-b.qp)*k}
-  if(!b.hide){for(let s=0;s<SUB;s++)twinSub(dt/SUB);twinMem(dt)}
+  if(!b.hide){for(let s=0;s<SUBN;s++)twinSub(PSDT);twinMem(dt)}
   if(mat.twinEye>=.5)twinEyeStep(dt);else if(t>b.nextBlink){b.blinkT=t;b.nextBlink=t+2+4*Math.random()}
   if(!b.mg&&!b.hide&&t-SPLIT.t0>.35){const c=twinContact(),gap=c.d/R;if(gap>.6)SPLIT.apart=true;const rest=!b.fg.size&&t-b.idle>.6&&t-SPLIT.t0>.8;if((SPLIT.apart||rest)&&gap<(mat.mergeGap>0?mat.mergeGap:.08)+MERGE_REACH[((Math.round(mat.mergeFx)||0)%4+4)%4]){b.touchT+=dt;if(b.touchT>=(mat.mergeWait>=0?mat.mergeWait:1.5)){SPLIT.waited=b.touchT;b.touchT=0;mergeStart(c)}}else b.touchT=0}   // 斷下來還貼著（窄畫面常見）：放手 0.6 秒後也算碰到
   if(b.mg)mergeStep(dt);
@@ -1659,7 +1659,7 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',cancel);
 addEventListener('pointerup',()=>shkMotionInit(),true);
 
 /* ---------- 物理 ---------- */
-const SUB=4;
+const SUB=4,PSDT=1/60/SUB;let PACC=0,SUBN=SUB;   // v2.68 固定小步長（fixedStep）：每小步永遠 1/240 秒（就是每秒 60 格切 4 步），幀率高就少切幾步、掉幀就多切幾步。原本每格固定切 4 步，120 Hz 每步只剩 1/480 秒，同樣的位置修正變成兩倍的速度：按住 1 秒放手，180 fps 六次把牠彈上窗框五次、最高 4.5R，60 fps 都沒事。手機版本來就照每秒 240 步切（SlimeRig.update 的 n），這裡改成一樣
 // v2.52 量測（3-2 灰盒與純圓、3-4 B6、3-5 C4）。不是手感參數，不存檔，重新整理就回到正式的樣子。
 // 灰盒 grey：只留物理。平塗、沒有聲音、沒有牠自己的動作（呼吸、偽足、走路、反應、大腦）、沒有凹痕與裝飾、鏡頭不跟、擺飾收起來；窗台、牆、碗留著（Swink：情境是手感的一部分）。
 //   做法是暫時把 GREY 這組參數蓋上去，關掉時原樣還回去；材料的旋鈕（軟、黏滯、留形、彈、韌…）一個都不在這組裡，灰盒下調的就是正式的材料。
@@ -2993,7 +2993,7 @@ function deskRebuild(){if(!(mat.deskSmooth>=.5)||!N||!X){setup();return}
   const dx=mx-nx,dy=floor?y1-n1:my-ny;for(let i=0;i<N;i++){X[i]+=dx;PX[i]+=dx;Y[i]+=dy;PY[i]+=dy}
   ({CX,CY,HOMEX,HOMEY}=home);if(floor)Object.assign(S,sl);Object.assign(CAM,cam);Object.assign(FOL,fol)}
 function update(dt){
-  GRD.fold();t+=dt;
+  GRD.fold();t+=dt;PACC+=dt/PSDT;SUBN=Math.floor(PACC+1e-6);PACC-=SUBN;if(SUBN>8){SUBN=8;PACC=0}   // v2.68 這一格切幾個 1/240 秒的小步（每秒 60 格剛好 4 步，自測的數字不變）
   if(mat.seed!==lastShape.seed||mat.floppy!==lastShape.floppy||mat.limbs!==lastShape.limbs||mat.bodySize!==lastShape.bodySize||mat.dens!==lastShape.dens){deskRebuild()}
   else if(mat.cSpace!==lastC.cSpace||mat.cRad!==lastC.cRad){buildClusters()}
   if(FLOAT&&mat.homeFrac!==lastHome){lastHome=mat.homeFrac;CY=H*mat.homeFrac;HOMEY=CY}   // 候選 33：家的高度
@@ -3187,14 +3187,14 @@ function update(dt){
   capGrowStep(dt);   // v2.54 無限拉
   remeshCalmStep(dt);remeshCheck(dt);   // v2.54 補點；v2.56 補點後站穩
   if(SILL.on)sillStep(dt);
-  if(INTRO.on)introStep(dt,dt/SUB);
+  if(INTRO.on)introStep(dt,PSDT);
   {const on=INTRO.on,u=INTRO.u,ts=on?INTRO.s0+(1-INTRO.s0)*u**1.5:1,f=(1-u)**1.2,tx=on?INTRO.ox0*f:0,ty=on?INTRO.oy0*f:0,k=on?1:1-Math.exp(-dt/.08);
     IV.s+=(ts-IV.s)*k;IV.ox+=(tx-IV.ox)*k;IV.oy+=(ty-IV.oy)*k;if(!on&&Math.abs(IV.s-1)<1e-3){IV.s=1;IV.ox=0;IV.oy=0}}
   // v2.25 F4 拖動的慣性：只在抓著時算。重心加速度平滑 30 毫秒，最多每秒每秒 80R；權重：離手指越遠越大，2R 外是 1
   {const gr=[...fingers.values()].filter(f=>f.mode==='grab'),gx=globalC.xc,gy=globalC.yc;if(mat.inertiaHz>0&&mat.inertiaDrag>0&&gr.length&&CPX!=null){const k=1-Math.exp(-dt/.03),vx=(gx-CPX)/dt,vy=(gy-CPY)/dt,ax=(vx-CVX)/dt,ay=(vy-CVY)/dt;CVX=vx;CVY=vy;CAX+=(ax-CAX)*k;CAY+=(ay-CAY)*k;const al=Math.hypot(CAX,CAY),am=R*80;if(al>am){CAX*=am/al;CAY*=am/al}
       const r2=1/(2*R);for(let i=0;i<N;i++){let d=1e9;for(const f of gr)d=Math.min(d,Math.hypot(X[i]-f.fx,Y[i]-f.fy));QW[i]=GRAB[i]?0:Math.min(1,d*r2)}}else{CAX=0;CAY=0;CVX=CPX!=null?(gx-CPX)/dt:0;CVY=CPY!=null?(gy-CPY)/dt:0}CPX=gx;CPY=gy}
-  const sdt=dt/SUB;
-  for(let s=0;s<SUB;s++)substep(sdt,L,Lamp,tl);if(SILL.on&&SILL.g&&PROPS.length)decoBody(sdt*SUB);else DB.ok=false;drStep(sdt*SUB);if(mat.sndWall>=.5)wallStep(dt);   // v2.45 牠帶動擺飾：一幀算一次（走路的平移一幀只加一次，照小步算會變成一下很快、三下不動）   v2.64 B9 撞側牆出聲（sndWall 0 不呼叫）
+  const sdt=PSDT;
+  for(let s=0;s<SUBN;s++)substep(sdt,L,Lamp,tl);if(SUBN>0){if(SILL.on&&SILL.g&&PROPS.length)decoBody(sdt*SUBN);else DB.ok=false;drStep(sdt*SUBN)}if(mat.sndWall>=.5)wallStep(dt);   // v2.45 牠帶動擺飾：一幀算一次（走路的平移一幀只加一次，照小步算會變成一下很快、三下不動）   v2.64 B9 撞側牆出聲（sndWall 0 不呼叫）
  tentBump();if(CLING.on)for(let i=0;i<N;i++)clingPin(i);   // v2.36 黏牆：觸手互撞之後再釘一次，吸盤那圈一點都不動
   pullStillStep(dt);plasticity(dt);
   twitch(L);
@@ -3411,7 +3411,7 @@ function sillStep(dt){const S=SILL,g=S.g,gc=globalC,cx=gc.xc,cy=gc.yc;if(cx==nul
   S.vx=S.px?(cx-S.px)/dt:0;S.vy=S.py?(cy-S.py)/dt:0;S.px=cx;S.py=cy;
   {const k=1-Math.exp(-dt/.12);S.gvx+=(S.gtx-S.gvx)*k;S.gvy+=(S.gty-S.gvy)*k}   // 重力方向慢慢轉，轉角才不會一下甩出去
   const wasAir=S.air;S.air=(S.c===0||(S.hop&&S.hop.ph==='air'&&S.hop.t<.45))&&!S.grab&&!INTRO.on&&!S.lift&&!(S.hop&&S.hop.ph==='crouch');   // v2.31 起跳後 0.3 秒內碰到碗壁也算在空中：身體比碗口寬，起跳時側邊一直碰著，不算空中的話阻尼把跳吃掉（量過只跳 2 點高）
-  if(S.air){S.fall=Math.max(S.fall,S.vy);for(let i=0;i<N;i++){const lim=R*30*dt/SUB,v=Y[i]-PY[i];if(v>lim)PY[i]=Y[i]-lim;else if(v<-lim)PY[i]=Y[i]+lim}}
+  if(S.air){S.fall=Math.max(S.fall,S.vy);for(let i=0;i<N;i++){const lim=R*30*PSDT,v=Y[i]-PY[i];if(v>lim)PY[i]=Y[i]-lim;else if(v<-lim)PY[i]=Y[i]+lim}}
   if(wasAir&&!S.air&&!S.grab){if(S.fall>R*2.5)sfxPlay('fx.land',Math.min(.9,.25+S.fall/(R*14)));if(S.hop&&S.hop.ph==='air')S.hop=null;S.want=false;S.fall=0;S.lastHome=Math.max(S.lastHome,t-8);if(!S.route){LIFE.st='rest';LIFE.until=t+1+Math.random();if(!S.surf)S.surf=S.plane==='frame'?'bar':S.plane==='out'?'ledge':S.inBowl?'bowl':'floor'}}
   // 被抓：路線取消，回到窗台層（舉起來，畫在最前面）
   if(S.grab&&!S.held){if(S.route)routeEnd(true);if(S.hop)S.hop=null;S.stickT=-1;S.surf=null;S.tanV=false;S.lift=false;S.gtx=0;S.gty=1;planeSet('room')}
@@ -3667,7 +3667,7 @@ function shkLooseStep(dt){const L=SNW.loose;if(!L.length)return;const c=globalC;
 function drawLoose(){const L=SNW.loose;if(!L.length)return;ctx.save();const v=viewV();ctx.setTransform(DPR*CAM.z,0,0,DPR*CAM.z,DPR*(v.x-CAM.z*CAM.x),DPR*(v.y-CAM.z*CAM.y));const pr=1/Math.max(.2,CAM.z);
   for(const p of L){const tw=.65+.35*Math.sin(p.ph*2.3+t*2.5);ctx.fillStyle=`rgba(${GLIT_COL[p.c]},${(.9*tw).toFixed(2)})`;ctx.beginPath();ctx.arc(p.x,p.y,p.r*pr,0,6.283);ctx.fill();ctx.fillStyle=`rgba(255,255,255,${(.35*tw).toFixed(2)})`;ctx.beginPath();ctx.arc(p.x-p.r*.3*pr,p.y-p.r*.3*pr,p.r*.4*pr,0,6.283);ctx.fill()}ctx.restore()}
 function shkStep(dt){if(SNW.last-t>1)SNW.last=-9;if(SNW.lastVoice-t>1)SNW.lastVoice=-9;if(SNW.clearT-t>1)SNW.clearT=-9;   // 時鐘被倒回去（自測）：停在未來的計時器歸零，不然眼睛一直 ∩（全程連跑第二輪 T38 抓到）
-  const K=SNW.kick;if(K){if(t>=K.until||K.until-t>1)SNW.kick=null;else if(SILL.on&&!SILL.grab&&!SILL.air){const hs=dt/SUB,kx=K.vx*hs,ky=K.vy*hs;for(let i=0;i<N;i++){if(GRAB[i])continue;const vx=X[i]-PX[i],vy=Y[i]-PY[i];PX[i]=X[i]-(vx+(kx-vx)*.35);PY[i]=Y[i]-(vy+(ky-vy)*.35)}}}   // 彈一下：0.15 秒內把速度往目標混，不是加上去（連搖三下不會越彈越高跳出碗；量過加上去的版本第三下就飛出去）；在空中不推
+  const K=SNW.kick;if(K){if(t>=K.until||K.until-t>1)SNW.kick=null;else if(SILL.on&&!SILL.grab&&!SILL.air){const hs=PSDT,kx=K.vx*hs,ky=K.vy*hs;for(let i=0;i<N;i++){if(GRAB[i])continue;const vx=X[i]-PX[i],vy=Y[i]-PY[i];PX[i]=X[i]-(vx+(kx-vx)*.35);PY[i]=Y[i]-(vy+(ky-vy)*.35)}}}   // 彈一下：0.15 秒內把速度往目標混，不是加上去（連搖三下不會越彈越高跳出碗；量過加上去的版本第三下就飛出去）；在空中不推
   if(!(mat.shake>=.5)){SNW.k*=Math.exp(-dt/.3);return}const G=SNW.glit;if(G.length!==Math.max(0,Math.round(mat.glitN||0)))shkBuild();
   if(mat.shakeMode>=.5){shkLooseStep(dt);SNW.k*=Math.exp(-dt/.3);SNW.glow*=Math.exp(-dt/2.2);for(const q of G)if(q.h>0&&!fingers.size)q.h=Math.max(0,q.h-dt*.85/(Math.max(1,mat.settleT||30)*q.s));shkMeasure();return}   // 散出來的玩法：外面的亮粉自己有物理，肚子裡的只是吃回來後慢慢沉
   if(SNW.loose.length)shkAbsorb();
