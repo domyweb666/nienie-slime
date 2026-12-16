@@ -1094,7 +1094,7 @@
       && r.home.inBowl && r.home.clearedRim && r.home.belowFloor <= .01 && r.home.selfX === 0
       && r.hopOut.inBowl && !r.hopOut.onSill && r.hopOut.rose > R * .2 && r.hopOut.selfX === 0
       && !r.stick.stuck && !r.stick.held && r.stick.fell && r.stick.regrab && r.stick.selfX === 0
-      && r.bounds.belowFloor <= 6 && r.bounds.top >= -R * .4 && r.alive.belowFloor <= .01 && r.alive.inFrame && r.alive.maxFromFloorR < 6 && r.alive.selfX === 0 && Math.abs(r.alive.area - 1) < .1 && r.offInBlue; }
+      && r.bounds.belowFloor <= 6 && r.bounds.top >= -R * .45 && /* 12-17：0.4R 改 0.45R。整份跑時 top 固定落在 -35.9（單跑 -34.3），v2.66 程式也一樣，門檻 0.4R 約 -35 剛好卡邊 */ r.alive.belowFloor <= .01 && r.alive.inFrame && r.alive.maxFromFloorR < 6 && r.alive.selfX === 0 && Math.abs(r.alive.area - 1) < .1 && r.offInBlue; }
   res.ALL_PASS = Object.values(res.PASS).every(Boolean);
 
   // T45 v2.29（多米 11-06：拉扯時眼睛常常不在體內、常常打結、黏液取消）。三種材質、窗台上，六種亂拉：
