@@ -1,7 +1,7 @@
 /* 捏捏史萊姆 網頁原型 回歸自測（Agent 程式自測：只抓「壞掉」，抓不到「好不好捏」）
 
    v2.68（12-16，「撐住、啵、看你」這一批）：舊項目一律把這一批的開關釘 0（跟 v2.64、v2.65 釘 signature、twinFb 同一個做法：寫在下面 PRESETS 那行 rubVary: 0 … twinFb: 0 後面，PRE62 是真正的預設，新項目自己從 PRE62 取）。後面每一項的開關都加在同一行。
-     新項目從 T99 起接（T97、T98 留給架構批），放在 T74 前面。P6：liftPop、liftStick 釘 0（跟 snap 寫在同一處，T104 量往上提黏住、啵、保險、橫拖不黏、中途放手、猛提、開關各組）。P5：snap 釘 0（跟 eyeBig 寫在同一處，T103 量拉長放手的縮、伸、縮，T102 之後、T74 前面）。P4：eyeBig 釘 0（所有 tapChain 釘 0 的地方都跟著釘，T102 量眼睛大小和停留）。P3：tapChain 釘 0（跟 jig 寫在同一處，T100 的 fresh 也釘 0），T101 量連點。P2：jig 釘 0（同 sub240、relGuard 那幾行；T99 的 fresh 也釘 0），T100 量 jig。P1：sub240、relGuard 釘 0（寫在 PRESETS 那行、PRE54 那行，和直接拿 PRE62 當底的 T86、T92 到 T96、T74 的 mat；PRE62 本身是真正的預設不動；selftest 的 DT 是 1/60，sub240 開關兩邊步數本來就一樣，T91 的 1/120 要釘 0 才跟 v2.66 一樣）；T99 驗放手後不自己飛起來。
+     新項目從 T99 起接（T97、T98 留給架構批），放在 T74 前面。P6：liftPop、liftStick 釘 0（跟 snap 寫在同一處，T103 的 fresh 也釘 0（往上拉放手時底部離開窗台會多一個啵的擠扁，蓋掉 snap 0 那組的 jig 來源），T104 量往上提黏住、啵、保險、橫拖不黏、中途放手、猛提、開關各組）。P5：snap 釘 0（跟 eyeBig 寫在同一處，T103 量拉長放手的縮、伸、縮，T102 之後、T74 前面）。P4：eyeBig 釘 0（所有 tapChain 釘 0 的地方都跟著釘，T102 量眼睛大小和停留）。P3：tapChain 釘 0（跟 jig 寫在同一處，T100 的 fresh 也釘 0），T101 量連點。P2：jig 釘 0（同 sub240、relGuard 那幾行；T99 的 fresh 也釘 0），T100 量 jig。P1：sub240、relGuard 釘 0（寫在 PRESETS 那行、PRE54 那行，和直接拿 PRE62 當底的 T86、T92 到 T96、T74 的 mat；PRE62 本身是真正的預設不動；selftest 的 DT 是 1/60，sub240 開關兩邊步數本來就一樣，T91 的 1/120 要釘 0 才跟 v2.66 一樣）；T99 驗放手後不自己飛起來。
    v2.67（12-15，架構批第 1 片）：加 T96（topState 只讀的大狀態讀數：進場中、手指抓著、連戳三下和扯到想逃放手後、睡前前兆和睡著、休息中各驗一次 st；睡著時抓牠、進場途中抓牠算被抓著；連叫兩次不改狀態、不抽 Math.random、brnd 的種子不變；在 T95 後面、T74 前面跑，幾秒）。
      這一片沒有新開關，舊項目不用釘。T96 不呼叫 restoreClock（它會多換一次亂數種子，T74 就跟基準錯開），自己把時鐘和亂數那支函式原樣還回去
    v2.65（11-27）：加 T95（markStyle 按壓、拉扯的痕跡：2 B 壓薄透光時色器拿到 2、凹痕不進高度場、半徑 0.53R、中心不比按之前和下半圈暗、拉扯有細頸、放手清掉；0 的凹痕照舊公式；0 和 2 物理一模一樣；在 T94 後面、T74 前面跑）。
@@ -3022,7 +3022,7 @@
     const hz = 120, MM = .165;
     const outl = () => bnd.map(i => scr(X[i], Y[i]));
     const fresh = (sid, sd, over) => { upAll(); Object.assign(VIEW, { skin: 'A', body: 'round', face: 1, bg: 'day', win: '' }); const si = SLIMES.findIndex(q => q.id === sid), S = SLIMES[si]; Math.random = seeded(10301 + sd * 37 + (typeof SD === 'number' ? SD * 1000 : 0)); SLIME = si; curMat = S.mat;
-      mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, pods: 0, drift: 0, wander: 0, morph: 0, ...over }; setup(); impReset(); IMP.tr = .1; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0;
+      mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, liftPop: 0, liftStick: 0, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, pods: 0, drift: 0, wander: 0, morph: 0, ...over }; setup(); impReset(); IMP.tr = .1; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0;
       t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; relaxUntil = -1; SLP.lastAny = -99; SLP.on = false; SLP.k = 0; ESC.on = false; WANDER.moving = false; WANDER.next = 1e5;
       E2.tk.length = 0; E2.tkT = 0; DENTS.length = 0; E4.count = 99; GREET.st = ''; GREET.until = -9; EYE.user = -9; FLN.say = null; SHK.at = -9; SHK.t0 = -9; for (let i = 0; i < 2 * hz; i++) update(1 / hz); log.splice(0); HAP.log = []; };
     const run = n => { for (let i = 0; i < n; i++) update(1 / hz); };
