@@ -1,0 +1,18 @@
+{
+  "station": "decompose",
+  "updated_at": "2026-12-16T20:40:00+08:00",
+  "updated_by": "vibe-traffic-control",
+  "note": "養成版。切片帳本已建立，等多米放行組塊計畫；程式要等 v2.68 工作流跑完才動。放行後下一站 voice-lock，再 spec-standards 做片 A1。",
+  "pieces": { "todo": 23, "machine_verified": 0, "human_verified": 0 },
+  "chunks": [
+    { "name": "A 牠會餓，你用手餵牠", "total": 6, "machine_done": 0, "human_verified": false, "approved": false },
+    { "name": "B 髒了揉乾淨，睏了哄牠睡", "total": 5, "machine_done": 0, "human_verified": false, "approved": false },
+    { "name": "C 放著不管會生病", "total": 3, "machine_done": 0, "human_verified": false, "approved": false },
+    { "name": "D 看得出越養越熟", "total": 2, "machine_done": 0, "human_verified": false, "approved": false },
+    { "name": "E 牠今天想要的事", "total": 3, "machine_done": 0, "human_verified": false, "approved": false },
+    { "name": "F 通知（只有 iPhone）", "total": 2, "machine_done": 0, "human_verified": false, "approved": false },
+    { "name": "G 收尾", "total": 2, "machine_done": 0, "human_verified": false, "approved": false }
+  ],
+  "pending_immediate_verify": [],
+  "skipped_gates": []
+}
