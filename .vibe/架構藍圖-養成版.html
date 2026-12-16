@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>捏捏史萊姆養成版 flowmap（待掛點）</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0d1117; --node:#161b22; --line:#30363d; --txt:#c9d1d9; --dim:#8b949e;
+    --ok:#3fb950; --bad:#f85149; --retry:#d29922; --cond:#58a6ff; --deep:#bc8cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font-family:'JetBrains Mono','Fira Code','Noto Sans TC',monospace; font-size:13px; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; font-weight:600; }
+  header .meta { color:var(--dim); }
+  button { background:var(--node); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--cond); }
+  #copy { margin-left:auto; }
+  .legend { display:flex; gap:14px; padding:8px 20px; color:var(--dim); flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  .legend i { display:inline-block; width:22px; height:0; border-top:2px solid; vertical-align:middle; margin-right:5px; }
+  .legend b { font-weight:400; }
+  #wrap { overflow:auto; height:calc(100vh - 96px); }
+  svg text { font-family:inherit; }
+  .node rect { fill:var(--node); stroke:var(--line); stroke-width:1.5; stroke-dasharray:5 4; rx:8; }
+  .node.deep rect { stroke:var(--deep); stroke-width:2.5; }
+  .node.start rect { stroke:var(--ok); }
+  .node.decision rect { stroke:var(--cond); }
+  .node.sel rect { stroke:#fff; stroke-dasharray:none; }
+  .node { cursor:pointer; }
+  .node text.t { fill:var(--txt); font-size:13px; font-weight:600; }
+  .node text.s { fill:var(--dim); font-size:10.5px; }
+  .edge { fill:none; stroke-width:1.6; }
+  .elabel { font-size:10.5px; paint-order:stroke; stroke:var(--bg); stroke-width:4px; }
+  #panel { position:fixed; top:0; right:0; width:390px; max-width:92vw; height:100vh; background:#010409; border-left:1px solid var(--line);
+    transform:translateX(100%); transition:transform .22s ease; padding:18px; overflow:auto; z-index:5; }
+  #panel.open { transform:none; }
+  #panel h2 { font-size:15px; margin:0 0 4px; }
+  #panel h3 { font-size:11px; color:var(--dim); margin:16px 0 4px; font-weight:400; letter-spacing:.5px; }
+  #panel p { margin:0; line-height:1.7; }
+  .tag { display:inline-block; border:1px solid var(--line); border-radius:10px; padding:1px 8px; margin:4px 4px 0 0; font-size:11px; }
+  .tag.deep { border-color:var(--deep); color:var(--deep); } .tag.reuse { border-color:var(--ok); color:var(--ok); } .tag.danger { border-color:var(--bad); color:var(--bad); }
+  .out { border-left:2px solid; padding:2px 0 2px 8px; margin:6px 0; line-height:1.6; }
+  .file { color:var(--cond); cursor:pointer; text-decoration:underline; }
+  details { margin:16px 20px 30px; color:var(--dim); } details pre { white-space:pre-wrap; line-height:1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>捏捏史萊姆養成版 flowmap</h1>
+  <span class="meta">待掛點版（規劃期，還沒對應到程式檔案；所有節點都是虛線框）</span>
+  <button id="copy">複製 JSON</button>
+</header>
+<div class="legend">
+  <b><i style="border-color:var(--ok)"></i>成功</b>
+  <b><i style="border-color:var(--bad)"></i>失敗／不成立</b>
+  <b><i style="border-color:var(--retry);border-top-style:dashed"></i>回頭</b>
+  <b><i style="border-color:var(--cond)"></i>條件分支</b>
+  <b><i style="border-color:var(--deep);border-top-width:3px"></i>深模組（粗紫框）</b>
+  <b>點節點看觸發條件與每條出路</b>
+</div>
+<div id="wrap"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<aside id="panel"></aside>
+
+<script id="flowmap-data" type="application/json">
+{
+  "project": "捏捏史萊姆養成版",
+  "generated_at": "2026-12-16T20:10:00+08:00",
+  "mode": "待掛點（files 尚未對應）",
+  "nodes": [
+    {"id":"node-001","label":"打開 app／回前景","type":"start","pos":[2,0],
+     "description":"冷啟動，或從背景回到前景。回前景時先把之前排好的通知取消。",
+     "trigger_condition":"使用者點開 app，或從多工畫面切回來",
+     "reuse":"進背景、回前景的處理（SlimeController 已有 willEnterForeground 等）",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-002","label":"讀養成存檔","type":"process","pos":[2,1],"deep":true,"danger":true,
+     "description":"讀出餓、髒、睏、健康四個數字，上次離開的時間，今天的願望。沒有存檔就用剛裝好的預設值（吃飽、乾淨、不睏、健康）。存檔格式有版本號；讀到舊版就轉成新版，讀到壞掉的欄位只丟那一欄、其餘留著。用自己的一格存，不動現有的熟度存檔 nienie.imp。",
+     "trigger_condition":"node-001 之後一定進來",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-003","label":"問現在幾點","type":"process","pos":[2,2],
+     "description":"全程式要知道現在時間都問這一個入口。平常回系統時間；隱藏面板按了快轉，就回「系統時間加上快轉的量」；自測可以塞一個假的時間進來。",
+     "trigger_condition":"讀完存檔後；之後每次數值引擎要算時間也問它",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-004","label":"時間有沒有倒退？","type":"decision","pos":[2,3],
+     "description":"比較現在時間和存檔裡的上次離開時間。",
+     "trigger_condition":"node-003 回了現在時間",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-005","label":"數值引擎：補算離開期間","type":"process","pos":[1,4],"deep":true,
+     "description":"給它存檔和現在時間，它回牠現在的四個數字和狀態（正常、餓、髒、睏、生病，可以同時好幾個）。離開多久就讓餓、髒、睏照各自的速度走多久，走到上下限就停。餓或髒在最糟的地方停太久，健康開始往下掉，掉到門檻以下算生病。生病時熟度每天掉一點，有下限、不歸零。",
+     "trigger_condition":"node-004 判定現在時間 ≥ 上次離開時間",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-006","label":"換上牠現在的樣子","type":"process","pos":[2,5],
+     "description":"餓：扁一點、動得慢、眼睛看放食物的地方。髒：身上有斑。睏：眼皮半閉、打呵欠。生病：趴著、顏色暗、眼睛沒神、不走路、捏的反應變小但還有。旁邊的小圖示跟著亮。狀態主要用牠的樣子講，圖示只是輔助。",
+     "trigger_condition":"數值引擎給了狀態（node-005），或時間倒退直接沿用存檔的狀態（node-004）",
+     "reuse":"外觀通道（圓扁 POSX／POSY、顏色 tint、四種眼睛）、身上斑點（蝶豆的 STAIN）",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-007","label":"今天產生過願望了嗎？","type":"decision","pos":[2,6],
+     "description":"看存檔裡願望的日期是不是今天（日期也是問 node-003）。",
+     "trigger_condition":"樣子換好之後",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-008","label":"產生今日願望","type":"process","pos":[1,7],
+     "description":"從幾種「牠想要的事」裡挑一個（想被揉到呼嚕、想吃某一種東西、想被哄睡），牠頭上冒一個泡泡畫出來，寫進存檔。牠生病時不產生願望。",
+     "trigger_condition":"node-007 判定存檔裡的願望不是今天的",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-009","label":"等你的手","type":"decision","pos":[2,8],
+     "description":"牠照平常的方式待著（呼吸、走路、睡覺）。依你的手做了什麼分到下面四條，或是 app 進了背景。數值在這段期間也照時間慢慢走。",
+     "trigger_condition":"開場流程走完，或任何一個動作處理完",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-010","label":"一般的捏","type":"process","pos":[0,10],
+     "description":"點、按、拉、揉、兩指捏、甩。完全走原本 v2.68 的反應，不經過養成；熟度照原本的規則漲。牠生病時反應幅度打折。",
+     "trigger_condition":"手指碰到牠，而且不是餵、洗、哄睡三種情況",
+     "reuse":"整套 v2.68 的捏（不改）",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-011","label":"拖食物餵牠","type":"process","pos":[1,10],
+     "description":"從放食物的地方拖出一顆。碰到牠而且牠餓，牠吞下去（咕嚕、身體鼓一下）。放在牠旁邊，牠自己游過去吃。牠不餓就聞一下推開，食物留在原地。",
+     "trigger_condition":"手指從放食物的地方拖出一顆食物",
+     "reuse":"吞的動畫和咕嚕聲（mergeStep 第三種效果）、擺飾的拖曳",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-012","label":"揉掉髒斑","type":"process","pos":[2,10],
+     "description":"手指在髒斑上輕輕揉，那一塊慢慢淡掉。全部揉掉後牠抖一下、顏色亮回來。點一下、揉太快都不算。",
+     "trigger_condition":"牠身上有髒斑，手指在斑上而且被判定為「輕揉」超過 1 秒",
+     "reuse":"輕揉判斷（gentleT、PURR）、黏在身上的斑點（STAIN）",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-013","label":"按著摸，哄牠睡","type":"process","pos":[3,10],
+     "description":"牠睏的時候，手指按在身上輕輕摸約 5 秒，牠閉眼睡著。牠不睏的時候同樣的摸法只會呼嚕。",
+     "trigger_condition":"牠處於睏的狀態，手指按在身上輕輕摸",
+     "reuse":"被摸到睡著（napStep）、睡著與被叫醒（sleepStep、wake）",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-014","label":"數值引擎：記下這次照顧，存檔","type":"process","pos":[2,12],"deep":true,"danger":true,
+     "description":"餵了就降餓，揉掉一塊斑就降髒，睡著就開始回復睏。牠生病中而餓、髒、睏都顧到及格，健康開始回升，幾分鐘內回到正常。每次變動都立刻寫進存檔。",
+     "trigger_condition":"node-011、012、013 任何一個成功",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-015","label":"這就是今天的願望嗎？","type":"decision","pos":[1,13],
+     "description":"比對剛剛的照顧和今天的願望。一天只算一次。",
+     "trigger_condition":"node-014 存完檔",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-016","label":"願望達成：開心小跳","type":"process","pos":[0,14],
+     "description":"牠做原本的開心小跳，泡泡消失，熟度比平常多漲一些，存檔記下今天達成了。沒達成沒有任何懲罰，隔天換一個新的。",
+     "trigger_condition":"node-015 判定這次照顧符合今天的願望，而且今天還沒達成過",
+     "reuse":"開心小跳、熟度存檔（nienie.imp）",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-017","label":"第一次餵完：問通知權限","type":"process","pos":[3,13],
+     "description":"只有 iPhone 版。先用一句話說明會通知什麼（一天最多一則，講牠的狀況），再跳系統的權限框。同意或拒絕都記下來，之後不再問。",
+     "trigger_condition":"node-014 記下的是這輩子第一次餵完，而且還沒問過",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-018","label":"進背景：存檔、記離開時間","type":"process","pos":[4,8],"danger":true,
+     "description":"把四個數字和現在時間寫進存檔。之後回來，node-005 就是用這個時間算離開多久。",
+     "trigger_condition":"app 進背景或被滑掉",
+     "reuse":"進背景的處理（SlimeController 已有 didEnterBackground）",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-019","label":"通知排程","type":"process","pos":[4,10],"deep":true,"danger":true,
+     "description":"只有 iPhone 版。問數值引擎牠大概什麼時候會餓，排一則本機通知在那個時間；同一天已經發過就不排；晚上 10 點到早上 8 點之間不排，順延到早上。任何時候最多只有一則排著。",
+     "trigger_condition":"node-018 存完，而且有通知權限、設定裡沒關、今天還沒發過",
+     "files":[],"file_responsibilities":{}},
+    {"id":"node-020","label":"隱藏面板（測試用）","type":"process","pos":[4,2],"danger":true,
+     "description":"快轉 8 小時、1 天、3 天；測試通知（10 秒後發一則）；養成數值歸零（會刪掉養成存檔，要再按一次確認，不動熟度）；養成總開關（關掉回到 v2.68）。",
+     "trigger_condition":"長按標題打開隱藏面板，按了其中一顆",
+     "files":[],"file_responsibilities":{}}
+  ],
+  "edges": [
+    {"from":"node-001","to":"node-002","type":"success","short":"","label":"app 冷啟動或回前景"},
+    {"from":"node-002","to":"node-003","type":"success","short":"","label":"存檔讀到了，或沒有存檔用預設值"},
+    {"from":"node-020","to":"node-003","type":"conditional","short":"按快轉","label":"面板按了快轉 8 小時／1 天／3 天：時鐘往後撥，再走一次補算"},
+    {"from":"node-003","to":"node-004","type":"success","short":"","label":"拿到現在時間"},
+    {"from":"node-004","to":"node-005","type":"success","short":"沒倒退","label":"現在時間 ≥ 上次離開時間"},
+    {"from":"node-004","to":"node-006","type":"failure","short":"倒退","label":"現在時間 < 上次離開時間（手機時間被往回調）：當作沒過時間，沿用存檔的狀態"},
+    {"from":"node-005","to":"node-006","type":"success","short":"","label":"算出四個數字和狀態"},
+    {"from":"node-006","to":"node-007","type":"success","short":"","label":"樣子和圖示換好"},
+    {"from":"node-007","to":"node-008","type":"conditional","short":"還沒","label":"存檔裡願望的日期不是今天，而且牠沒生病"},
+    {"from":"node-007","to":"node-009","type":"conditional","short":"有了","label":"今天已經有願望，或牠生病中"},
+    {"from":"node-008","to":"node-009","type":"success","short":"","label":"泡泡冒出來、寫進存檔"},
+    {"from":"node-009","to":"node-010","type":"conditional","short":"捏","label":"手指碰到牠，不是餵、洗、哄睡"},
+    {"from":"node-009","to":"node-011","type":"conditional","short":"拖食物","label":"手指從放食物的地方拖出一顆"},
+    {"from":"node-009","to":"node-012","type":"conditional","short":"揉斑","label":"身上有髒斑，手指在斑上輕揉超過 1 秒"},
+    {"from":"node-009","to":"node-013","type":"conditional","short":"摸","label":"牠睏，手指按在身上輕輕摸"},
+    {"from":"node-009","to":"node-018","type":"conditional","short":"進背景","label":"app 進背景或被滑掉"},
+    {"from":"node-010","to":"node-009","type":"retry","short":"","label":"反應做完，等下一個動作"},
+    {"from":"node-011","to":"node-014","type":"success","short":"吞了","label":"食物碰到牠而且牠餓：吞下去"},
+    {"from":"node-011","to":"node-009","type":"failure","short":"不餓","label":"牠不餓：聞一下推開，食物留在原地"},
+    {"from":"node-012","to":"node-014","type":"success","short":"淡掉","label":"一塊斑被揉到淡掉"},
+    {"from":"node-012","to":"node-009","type":"failure","short":"","label":"只是點一下或揉太快：斑不掉"},
+    {"from":"node-013","to":"node-014","type":"success","short":"睡著","label":"摸滿約 5 秒：睡著"},
+    {"from":"node-013","to":"node-009","type":"failure","short":"不睏","label":"牠不睏：只呼嚕，不睡"},
+    {"from":"node-014","to":"node-015","type":"success","short":"","label":"數值已寫進存檔"},
+    {"from":"node-014","to":"node-017","type":"conditional","short":"第一次餵","label":"這是第一次餵完、還沒問過通知、而且是 iPhone 版"},
+    {"from":"node-015","to":"node-016","type":"conditional","short":"是","label":"這次照顧符合今天的願望，今天還沒達成過"},
+    {"from":"node-015","to":"node-009","type":"retry","short":"不是","label":"不符合，或今天已經達成過"},
+    {"from":"node-016","to":"node-009","type":"retry","short":"","label":"小跳做完"},
+    {"from":"node-017","to":"node-009","type":"retry","short":"","label":"同意或拒絕都記下來，之後不再問"},
+    {"from":"node-018","to":"node-019","type":"conditional","short":"可以通知","label":"iPhone 版、有通知權限、設定沒關、今天還沒發過"},
+    {"from":"node-018","to":"node-001","type":"retry","short":"不排","label":"沒有權限、通知關閉、今天發過了、或是網頁版：不排，等回前景"},
+    {"from":"node-019","to":"node-001","type":"retry","short":"回前景","label":"回前景時取消排好的那一則"}
+  ],
+  "file_index": {}
+}
+</script>
+
+<script>
+const D = JSON.parse(document.getElementById('flowmap-data').textContent);
+const CW = 262, RH = 86, NW = 214, NH = 56, PADX = 40, PADY = 30;
+const COL = { success:'#3fb950', failure:'#f85149', retry:'#d29922', conditional:'#58a6ff' };
+const svg = document.getElementById('svg'), NS = 'http://www.w3.org/2000/svg';
+const by = {}; D.nodes.forEach(n => { by[n.id] = n; n.cx = PADX + n.pos[0]*CW + NW/2; n.cy = PADY + n.pos[1]*RH + NH/2; });
+const W = PADX*2 + 5*CW, H = PADY*2 + 15*RH;
+svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p||svg).appendChild(e); return e; };
+const defs = el('defs', {});
+for (const k in COL) { const m = el('marker', { id:'a-'+k, viewBox:'0 0 10 10', refX:9, refY:5, markerWidth:7, markerHeight:7, orient:'auto-start-reverse' }, defs); el('path', { d:'M0,0 L10,5 L0,10 z', fill:COL[k] }, m); }
+function clip(a, b) { // point on a's border toward b
+  const dx = b.cx - a.cx, dy = b.cy - a.cy, hw = NW/2 + 3, hh = NH/2 + 3;
+  const s = Math.min(Math.abs(dx) < 1e-6 ? 1e9 : hw/Math.abs(dx), Math.abs(dy) < 1e-6 ? 1e9 : hh/Math.abs(dy));
+  return [a.cx + dx*s, a.cy + dy*s];
+}
+D.edges.forEach((e, i) => {
+  const a = by[e.from], b = by[e.to]; const p = clip(a, b), q = clip(b, a);
+  const back = b.pos[1] < a.pos[1]; let d, lx, ly;
+  if (back) { // curve out to the side so it does not sit on top of the forward edge
+    const side = (a.cx + b.cx)/2 >= W/2 ? 1 : -1, bend = 60 + 14*(i % 5);
+    const mx = (p[0]+q[0])/2 + side*bend, my = (p[1]+q[1])/2;
+    d = `M${p[0]},${p[1]} Q${mx},${my} ${q[0]},${q[1]}`; lx = (p[0]+q[0])/2 + side*bend/2; ly = my;
+  } else { d = `M${p[0]},${p[1]} L${q[0]},${q[1]}`; lx = (p[0]+q[0])/2; ly = (p[1]+q[1])/2; }
+  el('path', { d, class:'edge', stroke:COL[e.type], 'marker-end':`url(#a-${e.type})`, 'stroke-dasharray': e.type === 'retry' ? '6 5' : '' });
+  if (e.short) { const t = el('text', { x:lx, y:ly - 4, class:'elabel', fill:COL[e.type], 'text-anchor':'middle' }); t.textContent = e.short; }
+});
+D.nodes.forEach(n => {
+  const g = el('g', { class:`node ${n.type}${n.deep ? ' deep' : ''}`, 'data-id':n.id, transform:`translate(${n.cx - NW/2},${n.cy - NH/2})` });
+  el('rect', { width:NW, height:NH }, g);
+  const t = el('text', { x:NW/2, y:24, class:'t', 'text-anchor':'middle' }, g); t.textContent = n.label;
+  const marks = [n.deep ? '深模組' : '', n.reuse ? '重用現成' : '', n.danger ? '⚠ 小心' : '', '待掛點'].filter(Boolean).join(' · ');
+  const s = el('text', { x:NW/2, y:43, class:'s', 'text-anchor':'middle' }, g); s.textContent = marks;
+  g.addEventListener('click', () => show(n.id));
+});
+const panel = document.getElementById('panel');
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c]));
+function show(id) {
+  const n = by[id];
+  document.querySelectorAll('.node').forEach(g => g.classList.toggle('sel', g.dataset.id === id));
+  const outs = D.edges.filter(e => e.from === id).map(e => `<div class="out" style="border-color:${COL[e.type]}">→ ${esc(by[e.to].label)}<br><span style="color:var(--dim)">${esc(e.label)}</span></div>`).join('') || '<p>（沒有出路）</p>';
+  const files = n.files.length ? n.files.map(f => `<div><span class="file" data-f="${esc(f)}">${esc(f)}</span><br>${esc(n.file_responsibilities[f] || '')}</div>`).join('') : '<p>［尚未對應］規劃期，還沒寫程式。</p>';
+  panel.innerHTML = `<button id="x" style="float:right">關閉</button><h2>${esc(n.label)}</h2><div>${n.id} · ${n.type}</div>
+    <div>${n.deep ? '<span class="tag deep">深模組</span>' : ''}${n.reuse ? '<span class="tag reuse">重用現成</span>' : ''}${n.danger ? '<span class="tag danger">⚠ 碰存檔或通知</span>' : ''}</div>
+    <h3>做什麼</h3><p>${esc(n.description)}</p><h3>什麼情況下進來</h3><p>${esc(n.trigger_condition)}</p>
+    ${n.reuse ? `<h3>重用現成的</h3><p>${esc(n.reuse)}</p>` : ''}<h3>出路</h3>${outs}<h3>掛點檔案</h3>${files}`;
+  panel.classList.add('open');
+  document.getElementById('x').onclick = () => { panel.classList.remove('open'); document.querySelectorAll('.node').forEach(g => g.classList.remove('sel')); };
+  panel.querySelectorAll('.file').forEach(f => f.onclick = () => { const ids = D.file_index[f.dataset.f] || []; document.querySelectorAll('.node').forEach(g => g.classList.toggle('sel', ids.includes(g.dataset.id))); });
+}
+document.getElementById('copy').onclick = async function () {
+  const txt = document.getElementById('flowmap-data').textContent.trim();
+  try { await navigator.clipboard.writeText(txt); this.textContent = '已複製'; } catch (e) { this.textContent = '複製失敗，請從原始碼取'; }
+  setTimeout(() => this.textContent = '複製 JSON', 1600);
+};
+</script>
+
+<details>
+<summary>🤖 給 Claude Code 的讀圖說明</summary>
+<pre>
+這份 HTML 包含一個 &lt;script id="flowmap-data" type="application/json"&gt; 區塊。
+讀取方式：document.getElementById('flowmap-data').textContent，然後 JSON.parse()。
+
+重要欄位：
+- nodes[].trigger_condition：這個狀態的觸發條件
+- nodes[].file_responsibilities：每個檔案在此節點的具體職責
+- file_index：反查表，給你一個檔名，告訴你它出現在哪些節點
+- edges[].type：success / failure / retry / conditional，代表分支語意
+- nodes[].deep：深模組；nodes[].reuse：這個節點要重用的現成程式；nodes[].danger：碰存檔或通知
+
+當你修改一個檔案時，先查 file_index 找到它涉及的所有節點，
+再看每個節點的 edges 確認你的修改是否影響到下游分支。
+
+這一版是待掛點版：files 全空、file_index 是空的。有程式之後重跑掛點模式補上。
+</pre>
+</details>
+</body>
+</html>
