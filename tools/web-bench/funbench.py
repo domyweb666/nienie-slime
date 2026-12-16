@@ -105,10 +105,33 @@ JS = r"""
       const rows = [], os = []; for (let i = 1; i <= 90; i++) { tick(); rows.push([Math.round(i * 1000 / 60), +((ext() - e0) * .165).toFixed(1)]); os.push(outline()); }
       const fin = os[os.length - 1]; let settle = 0; for (let i = 0; i < os.length; i++) { let d = 0; for (let k = 0; k < fin.length; k++) d = Math.max(d, Math.hypot(os[i][k][0] - fin[k][0], os[i][k][1] - fin[k][1])); if (d * .165 > 1) settle = (i + 1) * 1000 / 60; }
       const first = rows.filter(r => r[0] <= 100); EXTRA.rows = rows.filter((r, i) => i < 3 || i % 3 === 2 && i < 40); EXTRA.shrink = +(-Math.min(...first.map(r => r[1]))).toFixed(1); EXTRA.ovr = +(Math.max(...rows.filter(r => r[0] > 100 && r[0] < 500).map(r => r[1]))).toFixed(1); EXTRA.settle = Math.round(settle); EXTRA.e0 = +(e0 * .165).toFixed(1); },
+
+    // v2.68 P6：往上提。從頂端（身體上緣往下 0.5 公分）抓住，以 spd 公分／秒往上提 cm 公分，停 0.3 秒，放手。每格記：手指提高幾毫米、身體底部離窗台幾毫米、SILL.c；
+    //   leave＝底部第一次離開窗台 1 毫米時手指已提高幾毫米、pop＝fx.unstick 出現時（手指提高毫米、秒）、post＝啵之後 0.2 秒身體重心再往上幾毫米、pin＝啵之前底部最高離地幾毫米（釘住的那圈有沒有動）、
+    //   prot＝抗議聲、peels＝剝的震動次數、flp＝FLP 狀態時間表（開關 0 或沒有 FLP 時空的）、tr＝提的整段手指提高、end＝放手 0.5 秒後有沒有落回（底部離窗台毫米）
+    lift: (cm, spd, side) => { let first = true; return (tick) => { const b = B(), [cx] = C(), x = cx, y = b.y0 + .5 * CM, bot0 = b.y1, step = spd * CM / 60, n = Math.round(cm * CM / step), sx = side ? -step : 0;
+      const cyOf = () => { const o = outline(); return cen(o)[1]; };
+      ev('pointerdown', 1, x, y); wait(tick, .05);
+      let leave = null, pop = null, post = null, pinMax = 0, cPop = 0, fi = 0, tTrig = null, shotN = 0, ev0 = null, shotEv = -1, shotPost = -1; const flpTL = []; let lastF = ''; const sn0 = LOG.snd.length, hp0 = (HAP.log || []).length; const tt0 = t;
+      const trc = []; const rec = () => { const bm = (bot0 - box(outline()).y1) * .165; const rise = (y - fy) * .165; if (cfg.trace && trc.length < 90) trc.push([+rise.toFixed(1), +bm.toFixed(1), SILL.c, typeof FLP !== 'undefined' && FLP.on ? FLP.n : -1]); const un = LOG.snd.slice(sn0).findIndex(q => q[1] === 'fx.unstick');
+        const ft = (typeof FLP !== 'undefined' ? (FLP.on ? 'on' + FLP.n : 'off') : 'x'); if (ft !== lastF) { flpTL.push([+(t - tt0).toFixed(2), ft]); lastF = ft; }
+        if (leave == null && bm >= 1) leave = +rise.toFixed(1);
+        if (pop == null && un >= 0) { pop = [+rise.toFixed(1), +(t - tt0).toFixed(2)]; cPop = cyOf(); tPop = t; }
+        if (pop == null) pinMax = Math.max(pinMax, bm);
+        if (pop != null && post == null && t - tPop >= .2) post = +((cPop - cyOf()) * .165).toFixed(1);
+        if (cfg.shots && cap_ok) { const cond = pop != null || (pop == null && leave != null && !(typeof FLP !== 'undefined' && FLP.on)); if (tTrig == null && rise >= 4.4) { tTrig = t; }
+          if (shotEv < 0 && cond) { shotEv = t; cap('lift' + (side ? 'S' : '') + '_b' + (t - tt0).toFixed(2) + 's'); } else if (shotPost < 0 && shotEv >= 0 && t - shotEv >= .2) { shotPost = t; cap('lift' + (side ? 'S' : '') + '_c' + (t - tt0).toFixed(2) + 's'); } else if (shotN === 0 && tTrig != null && t - tTrig >= .3) { shotN = 1; cap('lift' + (side ? 'S' : '') + '_a' + (t - tt0).toFixed(2) + 's'); } } };
+      let tPop = 0, fy = y; const cap_ok = first; first = false; if (cfg.shots && cap_ok) cap('lift' + (side ? 'S' : '') + '_0');
+      for (let i = 1; i <= n; i++) { fy = y - step * i; ev('pointermove', 1, x + sx * i, fy); tick(); rec(); }
+      for (let i = 0; i < 18; i++) { tick(); rec(); }
+      const popped = pop != null; const hp = (HAP.log || []).slice(hp0).map(q => q[0]); EXTRA.rise_end = +((y - fy) * .165).toFixed(1);
+      ev('pointerup', 1, x + sx * n, fy); wait(tick, .5); EXTRA.endBot = +((bot0 - box(outline()).y1) * .165).toFixed(1); EXTRA.stuck = (typeof FLP !== 'undefined' && FLP.on) ? 1 : 0;
+      if (cfg.trace) EXTRA.trace = trc.filter((q, i) => i % 3 === 0).map(q => q.join('/')).join(' '); EXTRA.leave = leave; EXTRA.pop = pop; EXTRA.post = post; EXTRA.pinMax = +pinMax.toFixed(1); EXTRA.prot = LOG.snd.slice(sn0).filter(q => q[1] === 'v:protest').length; EXTRA.peels = hp.filter(k => k === 'peel').length; EXTRA.pops = LOG.snd.slice(sn0).filter(q => q[1] === 'fx.unstick').length; EXTRA.flp = flpTL.slice(0, 12).map(q => q.join(':')).join(' '); }; },
     idle: (tick) => { wait(tick, 0); },
   };
+  G.lift2 = G.lift(4, 2, false); G.liftFast = G.lift(4, 27, false); G.liftSide = G.lift(3, 2, true); G.liftSlow = G.lift(4, .7, false);
   G.snap1 = G.snap(1, 'U'); G.snap25 = G.snap(2.5, 'U'); G.snapL = G.snap(2, 'L');
-  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, snap1: 1.6, snap25: 1.6, snapL: 1.6, idle: 60 };
+  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, snap1: 1.6, snap25: 1.6, snapL: 1.6, lift2: .6, liftFast: .6, liftSide: .6, liftSlow: .6, idle: 60 };
   const SHOTS = { tap: [.05, .12, .3, .8], hold: [.5, 1.0, 1.15, 1.5], pull: [1.6, 2.1, 2.3, 3.0], fling: [.15, .3, .8, 1.6], rub: [1.5, 3.5, 5.0, 6.2], stroke: [.6, 2.0, 3.6, 4.5],
     pinch: [.6, 1.4, 1.6, 2.4], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], chain: [2.0, 2.45, 2.9, 3.1, 3.4, 3.7, 4.0, 4.4], chain3: [3.1, 6.1, 9.1, 12.1, 15.1, 18.1], idle: [10, 25, 40, 59], snap1: [.85, .92, .98, 1.1, 1.35], snap25: [.85, .92, .98, 1.1, 1.35], snapL: [.85, .92, .98, 1.1, 1.35] };
   const res = [];
@@ -116,7 +139,7 @@ JS = r"""
   fresh(cfg.seed);
   for (const g of list) {
     const reps = g === 'idle' ? 1 : cfg.reps;
-    for (let r = 0; r < reps; r++) { res.push(run(g, r + 1, G[g], AFTER[g], r === 0 ? SHOTS[g] : [])); for (let i = 0; i < 30; i++) update(DT); }
+    for (let r = 0; r < reps; r++) { if (/^lift/.test(g)) fresh(cfg.seed + r); res.push(run(g, r + 1, G[g], AFTER[g], r === 0 ? SHOTS[g] : [])); for (let i = 0; i < 30; i++) update(DT); }
     if (cfg.freshEach) fresh(cfg.seed);
   }
   return { slime: SLIMES[SLIME].name, R_mm: +(R * CAM.z * .165).toFixed(1), res, caps };
@@ -127,7 +150,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('web'); ap.add_argument('--out', required=True); ap.add_argument('--slime', default='taro'); ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--only', default=''); ap.add_argument('--reps', type=int, default=3); ap.add_argument('--shots', action='store_true'); ap.add_argument('--over', default='{}')
-    ap.add_argument('--port', type=int, default=8977); ap.add_argument('--fresh-each', action='store_true'); ap.add_argument('--tag', default='')
+    ap.add_argument('--port', type=int, default=8977); ap.add_argument('--fresh-each', action='store_true'); ap.add_argument('--tag', default=''); ap.add_argument('--trace', action='store_true')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     srv = SV(('127.0.0.1', a.port), functools.partial(Q, directory=a.web)); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -143,7 +166,7 @@ def main():
             errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
             pg.set_default_timeout(0)
             pg.goto(f'http://127.0.0.1:{a.port}/index.html', wait_until='load'); pg.wait_for_timeout(2500)
-            cfg = {'slime': a.slime, 'seed': a.seed, 'only': [x for x in a.only.split(',') if x], 'reps': a.reps, 'shots': a.shots, 'over': json.loads(a.over), 'freshEach': a.fresh_each}
+            cfg = {'slime': a.slime, 'seed': a.seed, 'only': [x for x in a.only.split(',') if x], 'reps': a.reps, 'shots': a.shots, 'over': json.loads(a.over), 'freshEach': a.fresh_each, 'trace': a.trace}
             r = pg.evaluate(JS, cfg)
         finally:
             b.close(); srv.shutdown()
@@ -157,6 +180,8 @@ def main():
         print('%-7s %3d %6.1f %6.1f %6s  %-22s %s | %s' % (x['name'], x['rep'], x['def_mm'], x['move_mm'], x['first_ms'], x['eyes'][:22], x['snd'][:90], x['hap'][:40]))
         print('        眼睛 %s mm  換形 %s' % (x['eye_mm'], x['eyeTL']))
         if x.get('extra', {}).get('shrink') is not None: print('        放手後 0.1 秒內縮 %s mm、之後最大 %s mm、外框 %s 毫秒後才停在 1 毫米內、放手時長 %s mm | jig[拉開量,來源,A,角度] %s | 前幾格 %s' % (x['extra']['shrink'], x['extra']['ovr'], x['extra']['settle'], x['extra']['e0'], x['extra'].get('jig'), x['extra']['rows'][:8]))
+        if x.get('extra', {}).get('trace'): print('        每3格 手指高/底離地/c/FLP.n:', x['extra']['trace'])
+        if x.get('extra', {}).get('rise_end') is not None: e = x['extra']; print('        提起來：底部離窗台時手指高 %s mm、啵(手指高mm,秒) %s、啵後0.2秒重心再上 %s mm、啵前底部最高 %s mm、啵 %s 次、抗議 %s、剝 %s 下、整段手指高 %s mm、放手後0.5秒底部離窗台 %s mm、還黏著 %s | FLP %s' % (e['leave'], e['pop'], e['post'], e['pinMax'], e['pops'], e['prot'], e['peels'], e['rise_end'], e['endBot'], e['stuck'], e['flp']))
         if x.get('extra', {}).get('rows') and x['extra'].get('shrink') is None: print('        每下[序,寬+mm,高+mm,矮-mm,位移mm]:', ' '.join(str(q) for q in x['extra']['rows']))
     if caps:
         try:

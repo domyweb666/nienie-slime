@@ -1,7 +1,7 @@
 /* 捏捏史萊姆 網頁原型 回歸自測（Agent 程式自測：只抓「壞掉」，抓不到「好不好捏」）
 
    v2.68（12-16，「撐住、啵、看你」這一批）：舊項目一律把這一批的開關釘 0（跟 v2.64、v2.65 釘 signature、twinFb 同一個做法：寫在下面 PRESETS 那行 rubVary: 0 … twinFb: 0 後面，PRE62 是真正的預設，新項目自己從 PRE62 取）。後面每一項的開關都加在同一行。
-     新項目從 T99 起接（T97、T98 留給架構批），放在 T74 前面。P5：snap 釘 0（跟 eyeBig 寫在同一處，T103 量拉長放手的縮、伸、縮，T102 之後、T74 前面）。P4：eyeBig 釘 0（所有 tapChain 釘 0 的地方都跟著釘，T102 量眼睛大小和停留）。P3：tapChain 釘 0（跟 jig 寫在同一處，T100 的 fresh 也釘 0），T101 量連點。P2：jig 釘 0（同 sub240、relGuard 那幾行；T99 的 fresh 也釘 0），T100 量 jig。P1：sub240、relGuard 釘 0（寫在 PRESETS 那行、PRE54 那行，和直接拿 PRE62 當底的 T86、T92 到 T96、T74 的 mat；PRE62 本身是真正的預設不動；selftest 的 DT 是 1/60，sub240 開關兩邊步數本來就一樣，T91 的 1/120 要釘 0 才跟 v2.66 一樣）；T99 驗放手後不自己飛起來。
+     新項目從 T99 起接（T97、T98 留給架構批），放在 T74 前面。P6：liftPop、liftStick 釘 0（跟 snap 寫在同一處，T104 量往上提黏住、啵、保險、橫拖不黏、中途放手、猛提、開關各組）。P5：snap 釘 0（跟 eyeBig 寫在同一處，T103 量拉長放手的縮、伸、縮，T102 之後、T74 前面）。P4：eyeBig 釘 0（所有 tapChain 釘 0 的地方都跟著釘，T102 量眼睛大小和停留）。P3：tapChain 釘 0（跟 jig 寫在同一處，T100 的 fresh 也釘 0），T101 量連點。P2：jig 釘 0（同 sub240、relGuard 那幾行；T99 的 fresh 也釘 0），T100 量 jig。P1：sub240、relGuard 釘 0（寫在 PRESETS 那行、PRE54 那行，和直接拿 PRE62 當底的 T86、T92 到 T96、T74 的 mat；PRE62 本身是真正的預設不動；selftest 的 DT 是 1/60，sub240 開關兩邊步數本來就一樣，T91 的 1/120 要釘 0 才跟 v2.66 一樣）；T99 驗放手後不自己飛起來。
    v2.67（12-15，架構批第 1 片）：加 T96（topState 只讀的大狀態讀數：進場中、手指抓著、連戳三下和扯到想逃放手後、睡前前兆和睡著、休息中各驗一次 st；睡著時抓牠、進場途中抓牠算被抓著；連叫兩次不改狀態、不抽 Math.random、brnd 的種子不變；在 T95 後面、T74 前面跑，幾秒）。
      這一片沒有新開關，舊項目不用釘。T96 不呼叫 restoreClock（它會多換一次亂數種子，T74 就跟基準錯開），自己把時鐘和亂數那支函式原樣還回去
    v2.65（11-27）：加 T95（markStyle 按壓、拉扯的痕跡：2 B 壓薄透光時色器拿到 2、凹痕不進高度場、半徑 0.53R、中心不比按之前和下半圈暗、拉扯有細頸、放手清掉；0 的凹痕照舊公式；0 和 2 物理一模一樣；在 T94 後面、T74 前面跑）。
@@ -90,8 +90,8 @@
   //   照 v2.47、v2.48 的做法：舊項目一律關掉這五樣（量的是原本的行為），關掉之後剩 pullCalm（T61）不過，T61 的 SP 也一起關。v2.51 自己的行為還沒有專門的項目，只有 T63 g 量了捏邊緣往外拉
   // v2.52：窗台不再蓋掉拉伸上限（A1）。舊項目的門檻是在「窗台上最多 3.2R、記形 2.6R」下定的，用 sillCap 3.2 回到那個行為；新的行為在 T63 測
   const PRE62 = {}; for (const k in PRESETS) PRE62[k] = { ...PRESETS[k] };   // 真正的預設：跑完用它還回去。v2.66 起扯斷預設關（split 0），量扯斷的 T74、T92 到 T94 自己釘 split 1
-  const PRE54 = {}; for (const k in PRESETS) PRE54[k] = { ...PRESETS[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, split: 0 };   // v2.62：T65 到 T73 量的是扯斷之前的行為，亂拉時不准斷   // v2.54 真正的預設（無限拉開著）：T65 用，跑完還回去
-  for (const k in PRESETS) PRESETS[k] = { ...PRESETS[k], rubVary: 0, lookTarget: 0, tapBack: 0, slowBlink: 0, signature: 0, sndWall: 0, rubTrail: 0, splitHold: 0, twinEye: 0, twinFb: 0, sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, endless: 0, frameCling: 1, rateK: 0, ...(k === 'clay' ? { slide: 1.5 } : {}) };   // v2.54：舊項目全部釘在 v2.53 的拉法（無限拉關、黏窗框開、黏土 slide 1.5）   // v2.63 C6：舊項目一律 rubVary 0（整份比對過，T33、T39、T41 會變；T33 量的就是放手小跳）   // v2.64 C5：舊項目一律 lookTarget 0（量的是 v2.63 的張望）   // v2.64 D8：舊項目一律 tapBack 0、slowBlink 0
+  const PRE54 = {}; for (const k in PRESETS) PRE54[k] = { ...PRESETS[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, split: 0 };   // v2.62：T65 到 T73 量的是扯斷之前的行為，亂拉時不准斷   // v2.54 真正的預設（無限拉開著）：T65 用，跑完還回去
+  for (const k in PRESETS) PRESETS[k] = { ...PRESETS[k], rubVary: 0, lookTarget: 0, tapBack: 0, slowBlink: 0, signature: 0, sndWall: 0, rubTrail: 0, splitHold: 0, twinEye: 0, twinFb: 0, sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, endless: 0, frameCling: 1, rateK: 0, ...(k === 'clay' ? { slide: 1.5 } : {}) };   // v2.54：舊項目全部釘在 v2.53 的拉法（無限拉關、黏窗框開、黏土 slide 1.5）   // v2.63 C6：舊項目一律 rubVary 0（整份比對過，T33、T39、T41 會變；T33 量的就是放手小跳）   // v2.64 C5：舊項目一律 lookTarget 0（量的是 v2.63 的張望）   // v2.64 D8：舊項目一律 tapBack 0、slowBlink 0
   const PRE47 = { ...PRESETS }; for (const k in PRESETS) PRESETS[k] = { ...PRESETS[k], pressPull: 0, dragCalm: 0, memSmooth: 0, stretchCap: 0, memCap: 0, tremble: 1, struggle: 1, lump: 0, strand: 0, tugEdge: 0, split: 0, edgeCling: 0, sillCap: 3.2 }; PRESETS.clay = { ...PRESETS.clay, alpha: .4, lag: .12, pressSink: .8 };
   const P1 = { ...PRESETS.clay, ...OFF24, brain: 0 }, OFF23 = { eyes: 0, sleep: 0, echo: 0, introSwim: 0 }, P0 = { ...P1, ...OFF23 }, P27 = { ...PRESETS }, PSAVE = {}; for (const k in PRESETS) PSAVE[k] = { ...PRESETS[k], ...OFF27 }; for (const k in PRESETS) PRESETS[k] = { ...PRESETS[k], ...OFF24, slide: 0, drag: 0, dentFade: 10, imp: 0, e1: 0, e2: 0, e3: 0, e4: 0, ...OFF23, brain: 0, decoReal: 0, shake: 0, cling: 0, pairMax: 0, tear: 0, flipMem: 0, homeClamp: 0, clingTidy: 0 };
   const P27R = { ...P27 }; for (const k in P27) { P27[k] = { ...P27[k], brain: 0, decoReal: 0, shake: 0, cling: 0, pairMax: 0, tear: 0, flipMem: 0, homeClamp: 0, clingTidy: 0 }; PSAVE[k].brain = 0; PSAVE[k].shake = 0; PSAVE[k].cling = 0; PSAVE[k].pairMax = 0; PSAVE[k].tear = 0; PSAVE[k].flipMem = 0; PSAVE[k].homeClamp = 0; PSAVE[k].clingTidy = 0; }   // v2.38：兩指上限與撕開只在 T54 開   // v2.36：黏牆只在 T53 開，舊項目量原本的行為   // v2.31：搖晃沉澱只在 T48 開；P27R 是沒改過的，跑完還給 PRESETS
@@ -2342,7 +2342,7 @@
     const mv = (a, b) => { let m = 0; const n = Math.min(a[0].length, b[0].length); for (let i = 0; i < n; i++) m = Math.max(m, Math.hypot(a[0][i] - b[0][i], a[1][i] - b[1][i])); return m / R; };
     const sb = () => [bnd.map(i => X[i]), bnd.map(i => Y[i])];
     const one = (bg, ds, act) => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); Object.assign(VIEW, VIEW0, { bg });
-      for (const k in PRE62) PRESETS[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, brain: 0, intro: 0, introSwim: 0, deskSmooth: ds };
+      for (const k in PRE62) PRESETS[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, brain: 0, intro: 0, introSwim: 0, deskSmooth: ds };
       Math.random = seeded(86); mat = { ...mat, deskSmooth: ds }; chooseSlime(SLIME, false, false); t = 0; lastTouch = -10; nextTwitch = 3; tLife = 0; relaxUntil = -1; SLP.on = false; SLP.lastAny = -99; WANDER.moving = false; WANDER.next = 99; steps(240);
       if (act === 'c') { setMat('jelly'); steps(240); }
       if (act === 'a' || act === 'c') setMat(act === 'a' ? 'jelly' : SLIMES[SLIME].mat); else if (act === 'b') setMat('mochi');
@@ -2598,7 +2598,7 @@
     const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
     const upAll = () => { for (const id of [...fingers.keys(), ...B2.fg.keys()]) ev('pointerup', id, 0, 0); };
     const fresh = (sid, seed, over) => { upAll(); Object.assign(VIEW, { skin: 'A', body: 'round', face: 1, bg: 'day', win: '' }); const si = SLIMES.findIndex(q => q.id === sid), s = SLIMES[si]; Math.random = seeded(seed); SLIME = si; curMat = s.mat;
-      mat = { ...PRE62[s.mat], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, seed: s.seed, ...s.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, split: 1, ...over }; setup(); impReset(); IMP.tr = 0; IMP.w = 0; IMPD.tr = 0; IMPD.w = 0; SPLIT.n = 0; SPLIT.merged = 0; SPH.n = 0; WANDER.moving = false; WANDER.next = t + 1e5; steps(150); };
+      mat = { ...PRE62[s.mat], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, seed: s.seed, ...s.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, split: 1, ...over }; setup(); impReset(); IMP.tr = 0; IMP.w = 0; IMPD.tr = 0; IMPD.w = 0; SPLIT.n = 0; SPLIT.merged = 0; SPH.n = 0; WANDER.moving = false; WANDER.next = t + 1e5; steps(150); };
     const yank = (id, wx, wy) => { let [x, y] = scr(wx, wy); ev('pointerdown', id, x, y); steps(3); const n0 = SPLIT.n; for (let k = 0; k < 14 && SPLIT.n === n0; k++) { y = Math.max(6, y - R * .3); ev('pointermove', id, x, y); steps(1); } return [x, y]; };
     const twC = () => twinCenter(), twRaw = () => { const b = B2, av = a => { let x = 0, y = 0; for (const i of a) { x += b.X[i]; y += b.Y[i]; } return [x / a.length, y / a.length]; }, L = av(b.eL), Q = av(b.eR); return [L[0], L[1], Q[0], Q[1]]; };
     const twRest = () => { const b = B2, av = a => { let x = 0, y = 0; for (const i of a) { x += b.Q0X[i]; y += b.Q0Y[i]; } return [x / a.length, y / a.length]; }, L = av(b.eL), Q = av(b.eR); return Math.hypot(Q[0] - L[0], Q[1] - L[1]); };
@@ -2697,7 +2697,7 @@
     const lum = (x, y) => { const d = ctx.getImageData(Math.round(x * DPR), Math.round(y * DPR), 1, 1).data; return .299 * d[0] + .587 * d[1] + .114 * d[2]; };
     const U = n => { const gl = JEL.gl; if (!gl) return null; const v = gl.getUniform(JEL.pF, gl.getUniformLocation(JEL.pF, n)); return typeof v === 'number' ? v : Array.from(v || []); };
     const run = (sid, ms) => { upAll(); Object.assign(VIEW, { skin: 'A', body: 'round', face: 1, bg: 'day', win: '' }); const si = SLIMES.findIndex(q => q.id === sid), S = SLIMES[si]; Math.random = seeded(9501); SLIME = si; curMat = S.mat;
-      mat = { ...PRE62[S.mat], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, markStyle: ms }; setup();
+      mat = { ...PRE62[S.mat], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, markStyle: ms }; setup();
       t = 0; lastTouch = -10; nextTwitch = 3; tLife = 0; relaxUntil = -1; SLP.lastAny = -99; SLP.on = false; SLP.k = 0; impReset(); IMP.tr = .3; IMP.w = 0; IMPD.tr = .3; IMPD.w = 0; ESC.on = false; WANDER.moving = false; WANDER.next = 1e5;
       E2.tk.length = 0; E2.tkT = 0; DENTS.length = 0; E4.count = 99; GREET.st = ''; GREET.until = -9; EYE.user = -9; voice.last = -9; FLN.say = null; PAIR.tearT = -9; PAIR.over = 0; steps(150); log.splice(0);   // 照 T90 的 fresh：時鐘和表演中的量歸零，前一次留下的不會錯開這一次
       const o = {}, cx = globalC.xc, cy = globalC.yc, [x0, y0] = scr(cx, cy), q = cv.getBoundingClientRect(), lx = x0 - q.left, ly = y0 - q.top, rr = .53 * R * CAM.z;
@@ -2734,7 +2734,7 @@
     const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
     const upAll = () => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); };
     const fresh = (sid, bg, over, tr) => { upAll(); Object.assign(VIEW, { body: 'round', face: 1, bg, win: '' }); const si = SLIMES.findIndex(q => q.id === sid), s = SLIMES[si]; Math.random = seeded(9601); SLIME = si; curMat = s.mat;
-      mat = { ...PRE62[s.mat], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, seed: s.seed, ...s.p, ...viewOver(), signature: 0, lookTarget: 0, tapBack: 0, ...over }; setup();
+      mat = { ...PRE62[s.mat], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, seed: s.seed, ...s.p, ...viewOver(), signature: 0, lookTarget: 0, tapBack: 0, ...over }; setup();
       t = 0; lastTouch = -10; nextTwitch = 3; tLife = 0; relaxUntil = -1; SLP.lastAny = -99; SLP.on = false; SLP.k = 0; impReset(); IMP.tr = tr || 0; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0; ESC.on = false; WANDER.moving = false; WANDER.next = 1e5;
       E2.tk.length = 0; E2.tkT = 0; DENTS.length = 0; E4.count = 99; GREET.st = ''; GREET.until = -9; EYE.user = -9; voice.last = -9; FLN.say = null; BMEM.cell = [0, 0, 0, 0, 0]; BMEM.side = 0; Object.assign(BRAIN, { seed: 9601 }); brainReset(); };
     const land = () => { for (let k = 0; k < 300 && !(LIFE.st === 'rest' && !(SILL.on && SILL.air)); k++) steps(1); LIFE.until = t + 30; steps(30); };   // 窗台上從碗口上方掉下來：等落地、停在休息
@@ -2792,7 +2792,7 @@
     const upAll = () => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); };
     const cyW = () => { let q = 0; for (let i = 0; i < N; i++) q += Y[i]; return q / N; };
     const fresh = (hz, sd, over) => { upAll(); Object.assign(VIEW, { skin: 'A', body: 'round', face: 1, bg: 'day', win: '' }); const si = SLIMES.findIndex(q => q.id === 'taro'), S = SLIMES[si]; Math.random = seeded(7000 + sd * 31 + hz); SLIME = si; curMat = S.mat;
-      mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, emo: 0, life: 0, life2: 0, wriggle: 0, morph: 0, pods: 0, drift: 0, wander: 0, sub240: 1, relGuard: 1, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, ...over }; setup(); impReset(); IMP.tr = .3; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0;
+      mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, emo: 0, life: 0, life2: 0, wriggle: 0, morph: 0, pods: 0, drift: 0, wander: 0, sub240: 1, relGuard: 1, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, ...over }; setup(); impReset(); IMP.tr = .3; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0;
       t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; relaxUntil = -1; SLP.lastAny = -99; SLP.on = false; SLP.k = 0; ESC.on = false; WANDER.moving = false; WANDER.next = 1e5;
       E2.tk.length = 0; E2.tkT = 0; DENTS.length = 0; E4.count = 99; GREET.st = ''; GREET.until = -9; EYE.user = -9; FLN.say = null; for (let i = 0; i < Math.round(2 * hz); i++) update(1 / hz); log.splice(0); };
     const run = (hz, n) => { for (let i = 0; i < n; i++) update(1 / hz); };
@@ -2849,7 +2849,7 @@
     const bx = o => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of o) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } return { w: x1 - x0, h: y1 - y0, y0, cx: (x0 + x1) / 2 }; };
     const cenO = o => { let x = 0, y = 0; for (const p of o) { x += p[0]; y += p[1]; } return [x / o.length, y / o.length]; };
     const fresh = (sid, sd, over) => { upAll(); Object.assign(VIEW, { skin: 'A', body: 'round', face: 1, bg: 'day', win: '' }); const si = SLIMES.findIndex(q => q.id === sid), S = SLIMES[si]; Math.random = seeded(10001 + sd * 37); SLIME = si; curMat = S.mat;
-      mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, emo: 0, life: 0, life2: 0, wriggle: 0, morph: 0, pods: 0, drift: 0, wander: 0, tapChain: 0, eyeBig: 0, snap: 0, ...over }; setup(); impReset(); IMP.tr = .3; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0;
+      mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, tapBack: 0, emo: 0, life: 0, life2: 0, wriggle: 0, morph: 0, pods: 0, drift: 0, wander: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, ...over }; setup(); impReset(); IMP.tr = .3; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0;
       t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; relaxUntil = -1; SLP.lastAny = -99; SLP.on = false; SLP.k = 0; ESC.on = false; WANDER.moving = false; WANDER.next = 1e5;
       E2.tk.length = 0; E2.tkT = 0; DENTS.length = 0; E4.count = 99; GREET.st = ''; GREET.until = -9; EYE.user = -9; FLN.say = null; for (let i = 0; i < 2 * hz; i++) update(1 / hz); log.splice(0); };
     const run = n => { for (let i = 0; i < n; i++) update(1 / hz); };
@@ -3056,9 +3056,57 @@
     upAll(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
     r.ok = !r.err && r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok;
     res.T103_snap = r; res.PASS.snap = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T104 v2.68 P6「往上提先黏在布墊上，撐一下啵」（liftStick、liftPop；.vibe/fun/評審合成.json 的 P6，共用 P2 的 jig）。窗台、白天、芋圓、真正的預設（PRE62）；120 Hz。畫面上的毫米＝螢幕點×0.165。
+  //   提：從頂端往下 0.3R 抓住，每秒 2 公分往上走 4 公分（120 點每秒，2 秒），同一個種子、同樣的手，只換開關
+  //   a 黏著：觸發後（FLP.on）0.3 到 1.3 秒內剛好一次啵（規格寫 0.9 秒內；量到約 1.0 到 1.2 秒，因為 p0 光是手指再提 8 到 13 毫米就要 0.4 到 0.65 秒）；啵之前釘住的點 y 都在窗台面上不動（≤ 0.5 點）；
+  //      啵的時候手指比觸發時高 ≥ 0.45R×1.0（p0 下限）；比 liftStick 0 時底部離開窗台的手指高度多 ≥ 8 毫米（規格寫 10 到 18 毫米）；啵後 0.2 秒重心往上 ≥ 1 毫米（規格寫 4 毫米，量到約 2 毫米：手指本身每 0.2 秒才走 4 毫米，身體跟著手指，沒有多餘的空間）
+  //   b 保險：手指提到 0.3R 就停（到不了 p0），FLP.on 後 1.5 秒（±0.1）一定啵，剛好一次
+  //   c 往左右拖 3 公分（身體頂端抓住橫著走）：FLP 從沒開過、釘住 0 次
+  //   d 提一半（FLP.on、手指高 ≈ 10 毫米）放手：0.5 秒內 FLP.on 是 false、沒有啵、釘住的陣列全空；1.5 秒後底部離窗台 ≤ 1 毫米（落回去、沒卡住）
+  //   e 猛提（每秒 15R，兩格走完 4 公分）：啵剛好 1 次、整段外框沒交叉（ringCrossed 0）
+  //   f 開關：liftStick 0、liftPop 1：FLP 從沒開過、底部離開窗台時啵 1 次；兩顆都 0：沒有啵、FLP 沒開；liftStick 1、liftPop 0：黏著、最後一起放，沒有啵（popT 不動）
+  { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, r = { a: {}, b: {}, c: {}, d: {}, e: {}, f: {} };
+    const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+    const upAll = () => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); };
+    const hz = 120, MM = .165, CM = 60;
+    const fresh = (sid, sd, over) => { upAll(); Object.assign(VIEW, { skin: 'A', body: 'round', face: 1, bg: 'day', win: '' }); const si = SLIMES.findIndex(q => q.id === sid), S = SLIMES[si]; Math.random = seeded(10401 + sd * 37 + (typeof SD === 'number' ? SD * 1000 : 0)); SLIME = si; curMat = S.mat;
+      mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, brain: 0, signature: 0, lookTarget: 0, pods: 0, drift: 0, wander: 0, morph: 0, ...over }; setup(); impReset(); IMP.tr = .1; IMP.w = 0; IMPD.tr = IMP.tr; IMPD.w = 0;
+      t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; relaxUntil = -1; SLP.lastAny = -99; SLP.on = false; SLP.k = 0; ESC.on = false; WANDER.moving = false; WANDER.next = 1e5;
+      E2.tk.length = 0; E2.tkT = 0; DENTS.length = 0; E4.count = 99; GREET.st = ''; GREET.until = -9; EYE.user = -9; FLN.say = null; SHK.at = -9; SHK.t0 = -9; for (let i = 0; i < 2 * hz; i++) update(1 / hz); log.splice(0); HAP.log = []; flpReset(); };
+    const botY = () => { let m = -1e9; for (const i of bnd) m = Math.max(m, Y[i]); return m; };
+    const cenY = () => { let s = 0; for (const i of bnd) s += Y[i]; return s / bnd.length; };
+    // 提：dx、dy 每秒走多少點（螢幕），secs 秒；holdAfter 提完停幾秒。每格記 FLP.on、釘住的點最大離窗台面多少、啵（FLP.popT 變了）、手指高度
+    const lift = (o) => { const u = R * CAM.z; let ti = 0; for (const i of bnd) if (Y[i] < Y[ti]) ti = i; const [x, y] = scr(X[ti], Y[ti] + .3 * R), g = SILL.g, b0 = botY(); ev('pointerdown', 1, x, y); for (let i = 0; i < 6; i++) update(1 / hz);
+      const o2 = { on0: -1, pops: [], pinDev: 0, popRise: null, leaveRise: null, ons: 0, crossed: 0, post: null, c0: 0, relAt: -1, relOn: null, relPop: null, endBot: null, popRiseT: null }; let fy = y, fx = x, rise = 0, tPop = -9, c0 = 0, popLast = FLP.popT;
+      const frame = () => { update(1 / hz); const on = FLP.on; if (on) { o2.ons++; if (o2.on0 < 0) o2.on0 = t; for (let i = 0; i < N; i++) if (FLP.ax && FLP.ax[i] === FLP.ax[i]) o2.pinDev = Math.max(o2.pinDev, Math.abs(Y[i] - g.fl)); }
+        if (FLP.popT !== popLast && FLP.popT > -9) { popLast = FLP.popT; o2.pops.push(+(t - (o2.on0 < 0 ? t : o2.on0)).toFixed(2)); o2.popRise = +(rise * MM).toFixed(1); tPop = t; c0 = cenY(); }
+        if (tPop > -9 && o2.post == null && t - tPop >= .2) o2.post = +((c0 - cenY()) * CAM.z * MM).toFixed(1);
+        if (o2.leaveRise == null && b0 - botY() >= 1 / CAM.z * 1.0 && !on) o2.leaveRise = +(rise * MM).toFixed(1);
+        if (ringCrossed()) o2.crossed++; };
+      const n = Math.round(o.secs * hz); for (let i = 1; i <= n; i++) { fy = y - (o.dy || 0) * i / hz; fx = x + (o.dx || 0) * i / hz; rise = y - fy; ev('pointermove', 1, fx, fy); frame(); if (o.relAt === i) { o2.relRise = +(rise * MM).toFixed(1); o2.relOnBefore = FLP.on; ev('pointerup', 1, fx, fy); for (let k = 0; k < Math.round(.5 * hz); k++) frame(); o2.relOn = FLP.on; o2.relPop = o2.pops.length; o2.relPinned = FLP.n; for (let k = 0; k < Math.round(1.5 * hz); k++) frame(); o2.endBot = +((b0 - botY()) * CAM.z * MM).toFixed(1); upAll(); return o2; } }
+      for (let i = 0; i < Math.round((o.hold || 0) * hz); i++) frame(); o2.fin = { on: FLP.on }; upAll(); return o2; };
+    try {
+      const cm = 2 * CM;   // 每秒 2 公分（點）
+      fresh('taro', 1, { liftStick: 1, liftPop: 1 }); const A = lift({ dy: cm, secs: 2, hold: .3 }); r.a.on = A;
+      fresh('taro', 1, { liftStick: 0, liftPop: 0 }); const A0 = lift({ dy: cm, secs: 2, hold: .3 }); r.a.off = { leave: A0.leaveRise, ons: A0.ons, pops: A0.pops };
+      r.a.ok = A.pops.length === 1 && A.pops[0] >= .3 && A.pops[0] <= 1.3 && A.pinDev <= .5 && A.popRise != null && A.popRise >= .45 * R * CAM.z * MM * 0.999 + 2.6 * 0 && A0.leaveRise != null && A.popRise - A0.leaveRise >= 8 && A.post != null && A.post >= 1;
+      fresh('taro', 2, { liftStick: 1, liftPop: 1 }); { const u = R * CAM.z, B = lift({ dy: .3 * u / .6, secs: .6, hold: 2.2 }); r.b = { pops: B.pops, ons: B.ons, on0: B.on0 }; r.b.ok = B.pops.length === 1 && Math.abs(B.pops[0] - 1.5) <= .12; }
+      fresh('taro', 3, { liftStick: 1, liftPop: 1 }); { const C = lift({ dx: -cm, secs: 1.5, hold: .5 }); r.c = { ons: C.ons, pops: C.pops }; r.c.ok = C.ons === 0 && C.pops.length === 0; }
+      fresh('taro', 4, { liftStick: 1, liftPop: 1 }); { const D = lift({ dy: cm, secs: 1, relAt: Math.round(.5 * hz) }); r.d = { relRise: D.relRise, relOnBefore: D.relOnBefore, relOn: D.relOn, pops: D.relPop, pinned: D.relPinned, endBot: D.endBot }; r.d.ok = D.relOnBefore === true && D.relOn === false && D.relPop === 0 && D.relPinned === 0 && D.endBot <= 1 && D.endBot >= -1.5; }
+      fresh('taro', 5, { liftStick: 1, liftPop: 1 }); { const E = lift({ dy: 15 * R * CAM.z, secs: 4 * CM / (15 * R * CAM.z), hold: 1 }); r.e = { pops: E.pops, crossed: E.crossed, ons: E.ons }; r.e.ok = E.pops.length === 1 && E.crossed === 0; }
+      fresh('taro', 1, { liftStick: 0, liftPop: 1 }); const F1 = lift({ dy: cm, secs: 2, hold: .3 });
+      fresh('taro', 1, { liftStick: 0, liftPop: 0 }); const F2 = lift({ dy: cm, secs: 2, hold: .3 });
+      fresh('taro', 1, { liftStick: 1, liftPop: 0 }); const F3 = lift({ dy: cm, secs: 2, hold: .3 });
+      r.f = { stickOff: { ons: F1.ons, pops: F1.pops }, bothOff: { ons: F2.ons, pops: F2.pops }, popOff: { ons: F3.ons, pops: F3.pops } };
+      r.f.ok = F1.ons === 0 && F1.pops.length === 1 && F2.ons === 0 && F2.pops.length === 0 && F3.ons > 0 && F3.pops.length === 0;
+      r.err = '';
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 400); }
+    upAll(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
+    r.ok = !r.err && r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok && r.f.ok;
+    res.T104_liftStick = r; res.PASS.liftStick = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
-    const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
+    const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
     try { window.__SPLIT_PRE = P74; o = await (0, eval)(await (await fetch('splittest.js?' + Date.now())).text()); } catch (e) { o.r.err = String(e); } finally { delete window.__SPLIT_PRE; }
     o.r.sec = Math.round((performance.now() - T0) / 1000); res.T74_split = o.r; log.splice(0); restoreClock(clock); mat = { ...PRESETS.clay }; setup();
     res.PASS.split = !!o.pass; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }

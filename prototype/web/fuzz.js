@@ -52,11 +52,15 @@
     const drag = (id, x0, y0, x1, y1, n) => { for (let s = 1; s <= n; s++) { const [x, y] = clampS(x0 + (x1 - x0) * s / n, y0 + (y1 - y0) * s / n); ev('pointermove', id, x, y); step(false); } return clampS(x1, y1); };
     const ng = 5 + Math.floor(rnd() * 4);
     for (let g = 0; g < ng; g++) {
-      noUp = CFG.holdG === g; const kind = Math.floor(rnd() * 6), a = rnd() * 6.283, dist = (.5 + rnd() * 3.5) * R, n = 4 + Math.floor(rnd() * 36), hd = Math.floor(rnd() * 100);
-      const [sx, sy] = pick(); if (G) { G[2] = +(G[2] / Math.max(1, G[3])).toFixed(1); M.gs.push(G.join(',')); } G = ['k' + kind + ' a' + a.toFixed(2) + ' d' + (dist / R).toFixed(1) + ' n' + n + ' h' + hd + ' at' + ((sx - scr(globalC.xc, globalC.yc)[0]) / R).toFixed(2) + ';' + ((sy - scr(globalC.xc, globalC.yc)[1]) / R).toFixed(2), 0, 0, 0, 0];
+      noUp = CFG.holdG === g; const kind = CFG.lift ? 6 : Math.floor(rnd() * 6), a = rnd() * 6.283, dist = (.5 + rnd() * 3.5) * R, n = 4 + Math.floor(rnd() * 36), hd = Math.floor(rnd() * 100);
+      let [sx, sy] = pick(); if (CFG.lift) { let ti = 0; for (const i of bnd) if (Y[i] < Y[ti]) ti = i; [sx, sy] = scr(X[ti] + (rnd() - .5) * R * .8, Y[ti] + R * .3); }   // v2.68 P6：往上猛提模式，從頂端附近抓
+      if (G) { G[2] = +(G[2] / Math.max(1, G[3])).toFixed(1); M.gs.push(G.join(',')); } G = ['k' + kind + ' a' + a.toFixed(2) + ' d' + (dist / R).toFixed(1) + ' n' + n + ' h' + hd + ' at' + ((sx - scr(globalC.xc, globalC.yc)[0]) / R).toFixed(2) + ';' + ((sy - scr(globalC.xc, globalC.yc)[1]) / R).toFixed(2), 0, 0, 0, 0];
       if (kind === 0 || kind === 1) {   // 單指拉、停、放
         cur = 'pull d' + (dist / R).toFixed(1) + ' n' + n; M.g.push(cur); ev('pointerdown', 1, sx, sy); for (let i = 0; i < 4; i++) step(true);
         const [ex, ey] = drag(1, sx, sy, sx + Math.cos(a) * dist, sy + Math.sin(a) * dist, n); for (let i = 0; i < hd; i++) step(true); ev('pointerup', 1, ex, ey);
+      } else if (kind === 6) {   // v2.68 P6 往上提：從頂端抓，往上提 dist（慢 n 格到猛提 2 格），略偏、停一下、放
+        cur = 'lift d' + (dist / R).toFixed(1) + ' n' + n; M.g.push(cur); ev('pointerdown', 1, sx, sy); for (let i = 0; i < 2 + Math.floor(rnd() * 4); i++) step(true);
+        const fast = rnd() < .4, nn = fast ? 2 + Math.floor(rnd() * 4) : n, side = (rnd() - .5) * dist * .5; const [ex, ey] = drag(1, sx, sy, sx + side, sy - dist * (fast ? 3 : 1), nn); for (let i = 0; i < hd; i++) step(true); ev('pointerup', 1, ex, ey);
       } else if (kind === 2) {   // 兩指往兩邊拉
         cur = 'two d' + (dist / R).toFixed(1) + ' n' + n; M.g.push(cur); const [tx, ty] = pick(); ev('pointerdown', 1, sx, sy); ev('pointerdown', 2, tx, ty); for (let i = 0; i < 4; i++) step(true);
         const ex = sx + Math.cos(a) * dist * .6, ey = sy + Math.sin(a) * dist * .6, fx = tx - Math.cos(a) * dist * .6, fy = ty - Math.sin(a) * dist * .6; let e1 = [sx, sy], e2 = [tx, ty];
