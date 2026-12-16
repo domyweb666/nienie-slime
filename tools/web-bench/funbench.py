@@ -127,13 +127,26 @@ JS = r"""
       const popped = pop != null; const hp = (HAP.log || []).slice(hp0).map(q => q[0]); EXTRA.rise_end = +((y - fy) * .165).toFixed(1);
       ev('pointerup', 1, x + sx * n, fy); wait(tick, .5); EXTRA.endBot = +((bot0 - box(outline()).y1) * .165).toFixed(1); EXTRA.stuck = (typeof FLP !== 'undefined' && FLP.on) ? 1 : 0;
       if (cfg.trace) EXTRA.trace = trc.filter((q, i) => i % 3 === 0).map(q => q.join('/')).join(' '); EXTRA.leave = leave; EXTRA.pop = pop; EXTRA.post = post; EXTRA.pinMax = +pinMax.toFixed(1); EXTRA.prot = LOG.snd.slice(sn0).filter(q => q[1] === 'v:protest').length; EXTRA.peels = hp.filter(k => k === 'peel').length; EXTRA.pops = LOG.snd.slice(sn0).filter(q => q[1] === 'fx.unstick').length; EXTRA.flp = flpTL.slice(0, 12).map(q => q.join(':')).join(' '); }; },
+    // v2.68 P7：兩指捏。兩指放在身體中線左右各 a×R，0.8 秒夾到各 b×R，停 0.5 秒再放；vert＝兩指上下夾（垂直線）。
+    //   top＝頭頂（外框最上緣）最多升幾毫米（對放手前身體）、wMin＝夾的方向最窄多少毫米、pops＝噗啾（release+press 同一刻）次數、tTop＝頭頂升到最高是第幾秒、back＝放手 0.6 秒後外框離放手前形狀幾毫米
+    pinchF: (a, b, vert) => (tick) => { const bx = B(), [cx, cy] = C(), Rz = R * CAM.z, A = a * Rz, Bq = b * Rz, p = (d, s) => vert ? [cx, cy + s * d] : [cx + s * d, cy];
+      const ys0 = bx.y0, w0 = vert ? bx.y1 - bx.y0 : bx.x1 - bx.x0; const sn0 = LOG.snd.length, hp0 = (HAP.log || []).length, tt0 = t;
+      let top = 0, tTop = 0, wMin = 1e9; const rec = () => { const q = B(); const u = (ys0 - q.y0) * .165; if (t - tt0 >= .5 && u > top) { top = u; tTop = t - tt0; } const w = (vert ? q.y1 - q.y0 : q.x1 - q.x0) * .165; if (w < wMin) wMin = w; };
+      ev('pointerdown', 1, ...p(A, -1)); ev('pointerdown', 2, ...p(A, 1)); for (let i = 0; i < 3; i++) { tick(); rec(); }
+      for (let i = 1; i <= 48; i++) { const d = A + (Bq - A) * i / 48; ev('pointermove', 1, ...p(d, -1)); ev('pointermove', 2, ...p(d, 1)); tick(); rec(); }
+      for (let i = 0; i < 30; i++) { tick(); rec(); }
+      EXTRA.hold = +((ys0 - B().y0) * .165).toFixed(1); const oPre = outline(); ev('pointerup', 1, ...p(Bq, -1)); ev('pointerup', 2, ...p(Bq, 1));
+      for (let i = 0; i < 36; i++) { tick(); rec(); }
+      const oEnd = outline(); let dd = 0; for (let k = 0; k < oEnd.length && k < oPre.length; k++) dd = Math.max(dd, Math.hypot(oEnd[k][0] - oPre[k][0], oEnd[k][1] - oPre[k][1]));
+      const sl = LOG.snd.slice(sn0); let pops = 0; for (let i = 1; i < sl.length; i++) if (sl[i][1] === 'press' && sl[i - 1][1] === 'release' && Math.abs(sl[i][0] - sl[i - 1][0]) < .02) pops++;
+      EXTRA.top = +top.toFixed(1); EXTRA.tTop = +tTop.toFixed(2); EXTRA.wMin = +wMin.toFixed(1); EXTRA.w0 = +(w0 * .165).toFixed(1); EXTRA.pops = pops; EXTRA.hap = (HAP.log || []).slice(hp0).map(q => q[0] + ':' + q[1]).join(' ').slice(0, 160); EXTRA.snd2 = sl.map(q => q[1] + '@' + (q[0] - tt0).toFixed(2)).join(' ').slice(0, 200); EXTRA.rel = +(dd * .165).toFixed(1); },
     idle: (tick) => { wait(tick, 0); },
   };
   G.lift2 = G.lift(4, 2, false); G.liftFast = G.lift(4, 27, false); G.liftSide = G.lift(3, 2, true); G.liftSlow = G.lift(4, .7, false);
-  G.snap1 = G.snap(1, 'U'); G.snap25 = G.snap(2.5, 'U'); G.snapL = G.snap(2, 'L');
-  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, snap1: 1.6, snap25: 1.6, snapL: 1.6, lift2: .6, liftFast: .6, liftSide: .6, liftSlow: .6, idle: 60 };
+  G.pinchP = G.pinchF(.8, .25, false); G.pinchV = G.pinchF(.8, .25, true); G.pinchH = G.pinchF(.8, .5, false); G.pinchOut = G.pinchF(.8, 2, false); delete G.pinchF; G.snap1 = G.snap(1, 'U'); G.snap25 = G.snap(2.5, 'U'); G.snapL = G.snap(2, 'L');
+  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, pinchP: .1, pinchV: .1, pinchH: .1, pinchOut: .1, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, snap1: 1.6, snap25: 1.6, snapL: 1.6, lift2: .6, liftFast: .6, liftSide: .6, liftSlow: .6, idle: 60 };
   const SHOTS = { tap: [.05, .12, .3, .8], hold: [.5, 1.0, 1.15, 1.5], pull: [1.6, 2.1, 2.3, 3.0], fling: [.15, .3, .8, 1.6], rub: [1.5, 3.5, 5.0, 6.2], stroke: [.6, 2.0, 3.6, 4.5],
-    pinch: [.6, 1.4, 1.6, 2.4], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], chain: [2.0, 2.45, 2.9, 3.1, 3.4, 3.7, 4.0, 4.4], chain3: [3.1, 6.1, 9.1, 12.1, 15.1, 18.1], idle: [10, 25, 40, 59], snap1: [.85, .92, .98, 1.1, 1.35], snap25: [.85, .92, .98, 1.1, 1.35], snapL: [.85, .92, .98, 1.1, 1.35] };
+    pinch: [.6, 1.4, 1.6, 2.4], pinchP: [.05, .4, .72, 1.55], pinchV: [.05, .4, .72, 1.55], pinchH: [.05, .4, .72, 1.55], pinchOut: [.05, .4, .72, 1.55], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], chain: [2.0, 2.45, 2.9, 3.1, 3.4, 3.7, 4.0, 4.4], chain3: [3.1, 6.1, 9.1, 12.1, 15.1, 18.1], idle: [10, 25, 40, 59], snap1: [.85, .92, .98, 1.1, 1.35], snap25: [.85, .92, .98, 1.1, 1.35], snapL: [.85, .92, .98, 1.1, 1.35] };
   const res = [];
   const list = cfg.only && cfg.only.length ? cfg.only : Object.keys(G);
   fresh(cfg.seed);
@@ -180,6 +193,7 @@ def main():
         print('%-7s %3d %6.1f %6.1f %6s  %-22s %s | %s' % (x['name'], x['rep'], x['def_mm'], x['move_mm'], x['first_ms'], x['eyes'][:22], x['snd'][:90], x['hap'][:40]))
         print('        眼睛 %s mm  換形 %s' % (x['eye_mm'], x['eyeTL']))
         if x.get('extra', {}).get('shrink') is not None: print('        放手後 0.1 秒內縮 %s mm、之後最大 %s mm、外框 %s 毫秒後才停在 1 毫米內、放手時長 %s mm | jig[拉開量,來源,A,角度] %s | 前幾格 %s' % (x['extra']['shrink'], x['extra']['ovr'], x['extra']['settle'], x['extra']['e0'], x['extra'].get('jig'), x['extra']['rows'][:8]))
+        if x.get('extra', {}).get('top') is not None: e = x['extra']; print('        兩指捏：頭頂（0.5 秒後）最多升 %s mm（第 %s 秒）、夾住停著時升 %s mm、夾向最窄 %s mm（起始 %s）、噗啾 %s 次、放手 0.6 秒後離放手前形狀 %s mm | 聲音 %s | 觸覺 %s' % (e['top'], e['tTop'], e['hold'], e['wMin'], e['w0'], e['pops'], e['rel'], e['snd2'], e['hap']))
         if x.get('extra', {}).get('trace'): print('        每3格 手指高/底離地/c/FLP.n:', x['extra']['trace'])
         if x.get('extra', {}).get('rise_end') is not None: e = x['extra']; print('        提起來：底部離窗台時手指高 %s mm、啵(手指高mm,秒) %s、啵後0.2秒重心再上 %s mm、啵前底部最高 %s mm、啵 %s 次、抗議 %s、剝 %s 下、整段手指高 %s mm、放手後0.5秒底部離窗台 %s mm、還黏著 %s | FLP %s' % (e['leave'], e['pop'], e['post'], e['pinMax'], e['pops'], e['prot'], e['peels'], e['rise_end'], e['endBot'], e['stuck'], e['flp']))
         if x.get('extra', {}).get('rows') and x['extra'].get('shrink') is None: print('        每下[序,寬+mm,高+mm,矮-mm,位移mm]:', ' '.join(str(q) for q in x['extra']['rows']))
