@@ -10,7 +10,7 @@ export const meta = {
 }
 
 const WT = 'E:/捏捏史萊姆/_wt-好玩'
-const SP = 'C:/Users/fcharlie/AppData/Local/Temp/claude/s/807240986859/scratchpad/fun'
+const SP = 'C:/Users/fcharlie/AppData/Local/Temp/claude/s/534456198093/scratchpad/fun'
 
 const CTX = `
 ## 背景（先讀懂）
@@ -23,7 +23,7 @@ const CTX = `
 - 不准改任何手指拉扯的物理數字（多米 11-14）。不准碰不做清單（扭蛋、每日任務、照顧、通知、拍照分享、嘴、3D、地面、吹氣、集滿）。
 - 測試規矩（多米的電腦，他正在用，12-15 說很 lag）：瀏覽器一律無頭 Chrome 加 --mute-audio（多米不要聽到聲音），腳本開頭降優先權（st.py、funbench.py、bounce.py 已經有），一次只跑一支量測，瀏覽器最多 4 個，跑完就關；不准用內建瀏覽器；不准用「命令列含某字串」去關行程，不准關多米自己的 Chrome、Edge。Bash 裡不要用 python -c 寫含反引號的程式，寫成 .py 檔。Python 印中文要 sys.stdout.reconfigure(encoding='utf-8')。暫存檔放 ${SP}/。
 - 工具：只跑幾項自測 python tools/web-bench/st.py prototype/web --tests T99 --arms '[{}]' --reps 2 --procs 2 --port 89xx；標準試玩 python tools/web-bench/funbench.py prototype/web --out <暫存資料夾> --reps 3 [--only tap,hold] [--shots] [--over '{"key":0}'] --port 89xx（--over 把開關設 0 量改之前）；整份自測 python tools/web-bench/st.py prototype/web --full 1 --out <暫存>.json --port 89xx（約 20 分鐘，用 run_in_background 跑，等它跑完再讀），再用 tools/web-bench/stcmp.py 對 tools/web-bench/baseline-v2.66.json。
-- git：只 add 自己改的檔（列路徑，不用 -A），commit 訊息英文，結尾空一行加 "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"。不要 push（搬 Swift 的代理除外）。不要用 git stash。
+- git：只 add 自己改的檔（列路徑，不用 -A），commit 訊息英文，結尾空一行加一行 Co-Authored-By，寫你自己實際的模型（Sonnet 就寫 "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"）。不要 push（搬 Swift 的代理除外）。不要用 git stash。
 - 回報用繁體中文、台灣用語，講數字。
 `
 
