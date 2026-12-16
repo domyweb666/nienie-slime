@@ -96,11 +96,21 @@ JS = r"""
     // v2.68 P3：連點。chain＝每 0.45 秒點一下共 12 下；chain3＝每 3 秒點一下共 6 下。每下記「這一下身體外框最多比點之前寬／高多少毫米、最少矮多少」，還有那一下之後 0.4 秒內有沒有大位移
     chain: (tick) => { const rows = []; for (let k = 0; k < 12; k++) { const [x, y] = C(), b0 = B(), w0 = b0.x1 - b0.x0, h0 = b0.y1 - b0.y0, cx0 = (b0.x0 + b0.x1) / 2; let wM = w0, hM = h0, hm = h0, mv = 0; const tk = () => { tick(); const b = B(); wM = Math.max(wM, b.x1 - b.x0); hM = Math.max(hM, b.y1 - b.y0); hm = Math.min(hm, b.y1 - b.y0); mv = Math.max(mv, Math.abs((b.x0 + b.x1) / 2 - cx0), Math.abs(b.y1 - b0.y1)); }; ev('pointerdown', 1, x, y); wait(tk, .08); ev('pointerup', 1, x, y); wait(tk, .37); rows.push([k + 1, +((wM - w0) * .165).toFixed(1), +((hM - h0) * .165).toFixed(1), +((h0 - hm) * .165).toFixed(1), +(mv * .165).toFixed(1)]); } EXTRA.rows = rows; },
     chain3: (tick) => { const rows = []; for (let k = 0; k < 6; k++) { const [x, y] = C(), b0 = B(), w0 = b0.x1 - b0.x0, h0 = b0.y1 - b0.y0; let wM = w0, hm = h0; const tk = () => { tick(); const b = B(); wM = Math.max(wM, b.x1 - b.x0); hm = Math.min(hm, b.y1 - b.y0); }; ev('pointerdown', 1, x, y); wait(tk, .08); ev('pointerup', 1, x, y); wait(tk, 2.92); rows.push([k + 1, +((wM - w0) * .165).toFixed(1), +((h0 - hm) * .165).toFixed(1)]); } EXTRA.rows = rows; },
+    // v2.68 P5：拉長放手。從頂端（或左緣）抓住往外拉 cm 公分（0.5 秒）、停 0.3 秒、放手；放手後每格量外框沿拉的方向的長度，rows＝[放手後毫秒, 長度比放手那一格多幾毫米]；
+    //   shrink＝0.1 秒內最短比放手那一格少多少、ovr＝之後最長比放手那一格多或少、settle＝最後一次外框點離 1 秒後位置超過 1 毫米的時間
+    snap: (cm, dir) => (tick) => { const b = B(), [cx, cy] = C(), vx = dir === 'L' ? -1 : 0, vy = dir === 'L' ? 0 : -1, x = dir === 'L' ? b.x0 + .5 * CM : cx, y = dir === 'L' ? cy : b.y0 + .5 * CM;
+      ev('pointerdown', 1, x, y); wait(tick, .05); for (let i = 1; i <= 30; i++) { ev('pointermove', 1, x + vx * cm * CM * i / 30, y + vy * cm * CM * i / 30); tick(); } wait(tick, .3);
+      const ext = () => { let lo = 1e9, hi = -1e9; for (const p of outline()) { const q = p[0] * vx + p[1] * vy; lo = Math.min(lo, q); hi = Math.max(hi, q); } return hi - lo; };
+      const e0 = ext(), o0 = outline(), sb0 = SB(fingers.get(1)); ev('pointerup', 1, x + vx * cm * CM, y + vy * cm * CM); EXTRA.jig = [+sb0.toFixed(2), JIG.src, +JIG.A.toFixed(3), +(JIG.h * 57.3).toFixed(0)];
+      const rows = [], os = []; for (let i = 1; i <= 90; i++) { tick(); rows.push([Math.round(i * 1000 / 60), +((ext() - e0) * .165).toFixed(1)]); os.push(outline()); }
+      const fin = os[os.length - 1]; let settle = 0; for (let i = 0; i < os.length; i++) { let d = 0; for (let k = 0; k < fin.length; k++) d = Math.max(d, Math.hypot(os[i][k][0] - fin[k][0], os[i][k][1] - fin[k][1])); if (d * .165 > 1) settle = (i + 1) * 1000 / 60; }
+      const first = rows.filter(r => r[0] <= 100); EXTRA.rows = rows.filter((r, i) => i < 3 || i % 3 === 2 && i < 40); EXTRA.shrink = +(-Math.min(...first.map(r => r[1]))).toFixed(1); EXTRA.ovr = +(Math.max(...rows.filter(r => r[0] > 100 && r[0] < 500).map(r => r[1]))).toFixed(1); EXTRA.settle = Math.round(settle); EXTRA.e0 = +(e0 * .165).toFixed(1); },
     idle: (tick) => { wait(tick, 0); },
   };
-  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, idle: 60 };
+  G.snap1 = G.snap(1, 'U'); G.snap25 = G.snap(2.5, 'U'); G.snapL = G.snap(2, 'L');
+  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, snap1: 1.6, snap25: 1.6, snapL: 1.6, idle: 60 };
   const SHOTS = { tap: [.05, .12, .3, .8], hold: [.5, 1.0, 1.15, 1.5], pull: [1.6, 2.1, 2.3, 3.0], fling: [.15, .3, .8, 1.6], rub: [1.5, 3.5, 5.0, 6.2], stroke: [.6, 2.0, 3.6, 4.5],
-    pinch: [.6, 1.4, 1.6, 2.4], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], chain: [2.0, 2.45, 2.9, 3.1, 3.4, 3.7, 4.0, 4.4], chain3: [3.1, 6.1, 9.1, 12.1, 15.1, 18.1], idle: [10, 25, 40, 59] };
+    pinch: [.6, 1.4, 1.6, 2.4], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], chain: [2.0, 2.45, 2.9, 3.1, 3.4, 3.7, 4.0, 4.4], chain3: [3.1, 6.1, 9.1, 12.1, 15.1, 18.1], idle: [10, 25, 40, 59], snap1: [.85, .92, .98, 1.1, 1.35], snap25: [.85, .92, .98, 1.1, 1.35], snapL: [.85, .92, .98, 1.1, 1.35] };
   const res = [];
   const list = cfg.only && cfg.only.length ? cfg.only : Object.keys(G);
   fresh(cfg.seed);
@@ -146,7 +156,8 @@ def main():
     for x in r['res']:
         print('%-7s %3d %6.1f %6.1f %6s  %-22s %s | %s' % (x['name'], x['rep'], x['def_mm'], x['move_mm'], x['first_ms'], x['eyes'][:22], x['snd'][:90], x['hap'][:40]))
         print('        眼睛 %s mm  換形 %s' % (x['eye_mm'], x['eyeTL']))
-        if x.get('extra', {}).get('rows'): print('        每下[序,寬+mm,高+mm,矮-mm,位移mm]:', ' '.join(str(q) for q in x['extra']['rows']))
+        if x.get('extra', {}).get('shrink') is not None: print('        放手後 0.1 秒內縮 %s mm、之後最大 %s mm、外框 %s 毫秒後才停在 1 毫米內、放手時長 %s mm | jig[拉開量,來源,A,角度] %s | 前幾格 %s' % (x['extra']['shrink'], x['extra']['ovr'], x['extra']['settle'], x['extra']['e0'], x['extra'].get('jig'), x['extra']['rows'][:8]))
+        if x.get('extra', {}).get('rows') and x['extra'].get('shrink') is None: print('        每下[序,寬+mm,高+mm,矮-mm,位移mm]:', ' '.join(str(q) for q in x['extra']['rows']))
     if caps:
         try:
             from PIL import Image
