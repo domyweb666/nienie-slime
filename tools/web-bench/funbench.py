@@ -39,6 +39,7 @@ JS = r"""
     window[k] = function (...a) { LOG.snd.push([t, k === 'sfxPlay' || k === 'voice' ? (k === 'voice' ? 'v:' : '') + a[0] : k + (typeof a[0] === 'string' ? ':' + a[0] : '')]); return f.apply(this, a); };
   }
   try { HAP.log = []; } catch (_) {}
+  let EXTRA = {};
   const caps = [];
   const cap = (tag) => { try { draw(); caps.push([tag, cv.toDataURL('image/jpeg', .85)]); } catch (e) { caps.push([tag, 'ERR ' + e]); } };
   const fresh = (sd) => {
@@ -51,6 +52,7 @@ JS = r"""
   };
   // 一段量測：做 act（自己推 update），之後再看 after 秒；每格記外框
   const run = (name, rep, act, after, shotsAt) => {
+    EXTRA = {};
     const o0 = outline(), c0 = cen(o0), b0 = box(o0), t0 = t, n0 = LOG.snd.length, h0 = (HAP.log || []).length;
     const R0 = R * CAM.z;
     let maxDef = 0, maxMove = 0, tFirst = -1, eyes = new Set([EYE.mode]), frames = 0, defT = [];
@@ -72,7 +74,7 @@ JS = r"""
     return { name, rep, def_mm: +(maxDef * .165).toFixed(1), move_mm: +(maxMove * .165).toFixed(1), first_ms: tFirst < 0 ? null : Math.round(tFirst * 1000),
       eyes: [...eyes].join(','), snd: LOG.snd.slice(n0).map(x => x[1]).join(' '), hap: (HAP.log || []).slice(h0).map(x => x[0]).join(' '),
       endW_mm: +((b1.x1 - b1.x0) * .165).toFixed(1), endH_mm: +((b1.y1 - b1.y0) * .165).toFixed(1), w0_mm: +((b0.x1 - b0.x0) * .165).toFixed(1), h0_mm: +((b0.y1 - b0.y0) * .165).toFixed(1),
-      tr: +IMP.tr.toFixed(2), st: (() => { try { return topState().st } catch (_) { return '?' } })(), R_mm: +(R0 * .165).toFixed(1), defT: defT.slice(0, 40) };
+      extra: EXTRA, tr: +IMP.tr.toFixed(2), st: (() => { try { return topState().st } catch (_) { return '?' } })(), R_mm: +(R0 * .165).toFixed(1), defT: defT.slice(0, 40) };
   };
   const C = () => { const o = outline(); return cen(o); };
   const B = () => box(outline());
@@ -89,11 +91,14 @@ JS = r"""
     rhythm: (tick) => { const b = B(), x = Math.min(innerWidth - 20, b.x1 + 1.5 * CM), y = Math.max(140, b.y0 - 1 * CM); for (let k = 0; k < 4; k++) { ev('pointerdown', 3, x, y); wait(tick, .06); ev('pointerup', 3, x, y); wait(tick, .36); } },
     near: (tick) => { const b = B(), [, y] = C(), x = Math.min(innerWidth - 10, b.x1 + 1.2 * CM); ev('pointerdown', 4, x, y); wait(tick, 3); ev('pointerup', 4, x, y); },
     drag: (tick) => { const [x, y] = C(); ev('pointerdown', 1, x, y); wait(tick, .05); for (let i = 1; i <= 90; i++) { ev('pointermove', 1, x - 2.5 * CM * i / 90, y); tick(); } ev('pointerup', 1, x - 2.5 * CM, y); },
+    // v2.68 P3：連點。chain＝每 0.45 秒點一下共 12 下；chain3＝每 3 秒點一下共 6 下。每下記「這一下身體外框最多比點之前寬／高多少毫米、最少矮多少」，還有那一下之後 0.4 秒內有沒有大位移
+    chain: (tick) => { const rows = []; for (let k = 0; k < 12; k++) { const [x, y] = C(), b0 = B(), w0 = b0.x1 - b0.x0, h0 = b0.y1 - b0.y0, cx0 = (b0.x0 + b0.x1) / 2; let wM = w0, hM = h0, hm = h0, mv = 0; const tk = () => { tick(); const b = B(); wM = Math.max(wM, b.x1 - b.x0); hM = Math.max(hM, b.y1 - b.y0); hm = Math.min(hm, b.y1 - b.y0); mv = Math.max(mv, Math.abs((b.x0 + b.x1) / 2 - cx0), Math.abs(b.y1 - b0.y1)); }; ev('pointerdown', 1, x, y); wait(tk, .08); ev('pointerup', 1, x, y); wait(tk, .37); rows.push([k + 1, +((wM - w0) * .165).toFixed(1), +((hM - h0) * .165).toFixed(1), +((h0 - hm) * .165).toFixed(1), +(mv * .165).toFixed(1)]); } EXTRA.rows = rows; },
+    chain3: (tick) => { const rows = []; for (let k = 0; k < 6; k++) { const [x, y] = C(), b0 = B(), w0 = b0.x1 - b0.x0, h0 = b0.y1 - b0.y0; let wM = w0, hm = h0; const tk = () => { tick(); const b = B(); wM = Math.max(wM, b.x1 - b.x0); hm = Math.min(hm, b.y1 - b.y0); }; ev('pointerdown', 1, x, y); wait(tk, .08); ev('pointerup', 1, x, y); wait(tk, 2.92); rows.push([k + 1, +((wM - w0) * .165).toFixed(1), +((h0 - hm) * .165).toFixed(1)]); } EXTRA.rows = rows; },
     idle: (tick) => { wait(tick, 0); },
   };
-  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, idle: 60 };
+  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, idle: 60 };
   const SHOTS = { tap: [.05, .12, .3, .8], hold: [.5, 1.0, 1.15, 1.5], pull: [1.6, 2.1, 2.3, 3.0], fling: [.15, .3, .8, 1.6], rub: [1.5, 3.5, 5.0, 6.2], stroke: [.6, 2.0, 3.6, 4.5],
-    pinch: [.6, 1.4, 1.6, 2.4], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], idle: [10, 25, 40, 59] };
+    pinch: [.6, 1.4, 1.6, 2.4], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], chain: [2.0, 2.45, 2.9, 3.1, 3.4, 3.7, 4.0, 4.4], chain3: [3.1, 6.1, 9.1, 12.1, 15.1, 18.1], idle: [10, 25, 40, 59] };
   const res = [];
   const list = cfg.only && cfg.only.length ? cfg.only : Object.keys(G);
   fresh(cfg.seed);
@@ -138,6 +143,7 @@ def main():
     print('%-7s %3s %6s %6s %6s  %-22s %s' % ('手勢', '次', '形變mm', '位移mm', '首見ms', '眼睛', '聲音／觸覺'))
     for x in r['res']:
         print('%-7s %3d %6.1f %6.1f %6s  %-22s %s | %s' % (x['name'], x['rep'], x['def_mm'], x['move_mm'], x['first_ms'], x['eyes'][:22], x['snd'][:90], x['hap'][:40]))
+        if x.get('extra', {}).get('rows'): print('        每下[序,寬+mm,高+mm,矮-mm,位移mm]:', ' '.join(str(q) for q in x['extra']['rows']))
     if caps:
         try:
             from PIL import Image
