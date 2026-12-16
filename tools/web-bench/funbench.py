@@ -56,6 +56,7 @@ JS = r"""
     const o0 = outline(), c0 = cen(o0), b0 = box(o0), t0 = t, n0 = LOG.snd.length, h0 = (HAP.log || []).length;
     const R0 = R * CAM.z;
     let maxDef = 0, maxMove = 0, tFirst = -1, eyes = new Set([EYE.mode]), frames = 0, defT = [];
+    const eyeTL = [[0, EYE.mode]];
     const shotSet = new Set((shotsAt || []).map(x => Math.round(x * 60)));
     const tick = () => {
       update(DT); frames++;
@@ -65,6 +66,7 @@ JS = r"""
       if (d > maxDef) maxDef = d; if (mv > maxMove) maxMove = mv;
       if (tFirst < 0 && a * 0.165 >= 1) tFirst = t - t0;
       eyes.add(EYE.mode);
+      if (eyeTL[eyeTL.length - 1][1] !== EYE.mode) eyeTL.push([+(t - t0).toFixed(2), EYE.mode]);
       if (frames % 6 === 0) defT.push(+(d * .165).toFixed(1));
       if (cfg.shots && shotSet.has(frames)) cap(name + rep + '_' + (frames / 60).toFixed(2) + 's');
     };
@@ -74,7 +76,7 @@ JS = r"""
     return { name, rep, def_mm: +(maxDef * .165).toFixed(1), move_mm: +(maxMove * .165).toFixed(1), first_ms: tFirst < 0 ? null : Math.round(tFirst * 1000),
       eyes: [...eyes].join(','), snd: LOG.snd.slice(n0).map(x => x[1]).join(' '), hap: (HAP.log || []).slice(h0).map(x => x[0]).join(' '),
       endW_mm: +((b1.x1 - b1.x0) * .165).toFixed(1), endH_mm: +((b1.y1 - b1.y0) * .165).toFixed(1), w0_mm: +((b0.x1 - b0.x0) * .165).toFixed(1), h0_mm: +((b0.y1 - b0.y0) * .165).toFixed(1),
-      extra: EXTRA, tr: +IMP.tr.toFixed(2), st: (() => { try { return topState().st } catch (_) { return '?' } })(), R_mm: +(R0 * .165).toFixed(1), defT: defT.slice(0, 40) };
+      eyeTL: eyeTL.slice(0, 14).map(q => q[0] + ':' + q[1]).join(' '), eye_mm: (() => { const js = VIEW.skin === 'flat' ? 1 : .68, Sx = R * CAM.z * .165 * (mat.eyeSize || 1) * (typeof eyeBigF === 'function' ? eyeBigF() : 1); return [+(2 * Sx * .082 * js).toFixed(2), +(2 * Sx * .118 * js).toFixed(2)]; })(), extra: EXTRA, tr: +IMP.tr.toFixed(2), st: (() => { try { return topState().st } catch (_) { return '?' } })(), R_mm: +(R0 * .165).toFixed(1), defT: defT.slice(0, 40) };
   };
   const C = () => { const o = outline(); return cen(o); };
   const B = () => box(outline());
@@ -143,6 +145,7 @@ def main():
     print('%-7s %3s %6s %6s %6s  %-22s %s' % ('手勢', '次', '形變mm', '位移mm', '首見ms', '眼睛', '聲音／觸覺'))
     for x in r['res']:
         print('%-7s %3d %6.1f %6.1f %6s  %-22s %s | %s' % (x['name'], x['rep'], x['def_mm'], x['move_mm'], x['first_ms'], x['eyes'][:22], x['snd'][:90], x['hap'][:40]))
+        print('        眼睛 %s mm  換形 %s' % (x['eye_mm'], x['eyeTL']))
         if x.get('extra', {}).get('rows'): print('        每下[序,寬+mm,高+mm,矮-mm,位移mm]:', ' '.join(str(q) for q in x['extra']['rows']))
     if caps:
         try:
