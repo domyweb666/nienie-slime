@@ -253,6 +253,13 @@ final class SlimeController: ObservableObject {
             _ = rate
             sound.strand(gain: gain)
             haptics.tick(intensity: p.tickMin + (p.tickMax - p.tickMin) * gain, sharpness: p.tickSharp + p.hapSharpStretch * rig.stretchLevel)
+        case .hap(let intensity, let sharpness):
+            // v2.68 a bare tap (the web's hapEv); the feel desk's hapDelay applies in haptics
+            haptics.transient(intensity: max(0, min(1, intensity)), sharpness: max(0, min(1, sharpness)))
+        case .sfx(let kind, let gain, let rate):
+            // v2.68 a bare sound (the web's sfxPlay('press'|'release', g)): no haptic with it
+            _ = rate
+            if kind == "release" { sound.release(gain: gain) } else { sound.press(intensity: gain) }
         case .wall(let gain, let rate):
             // v2.64 B9 撞側牆出聲（網頁 sfxPlay('fx.land', g, r)）：只有聲音，不震（網頁沒有震動；要不要輕震等多米說）
             sound.fx("land", gain: gain, delay: 0, rate: rate)
@@ -454,6 +461,7 @@ final class SlimeController: ObservableObject {
             p.startFollow = a.sf
         }
         rig.params = p
+        rig.materialKey = material.rawValue   // v2.68 P2: the jig's Q follows the material
         haptics.delay = (hapLive ?? p.hapDelay) / 1000   // v2.64 未做 18：毫秒換秒；盲比時三選一那顆蓋過滑桿
         syncAudio()
         syncSensors()   // v2.63 (未做 82)

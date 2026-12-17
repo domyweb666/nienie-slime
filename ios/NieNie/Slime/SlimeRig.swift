@@ -19,6 +19,8 @@ enum SlimeEvent {
     case flinch(gain: Double, hap: Double)   // v2.63 D4 (flinchFx): it flinched from your touch: a small sound (gain 0 = tap only) and a light tap
     case knock(kind: String, gain: Double)   // v2.64 擺飾變真: a thing knocked (manifest prop.<kind>: glass, candle, book, bell; the web's sfxPlay('knock.'+kind))
     case splitTick(gain: Double, rate: Double)   // v2.65 #3 快撐不住了：一根細絲斷（網頁 splitCue 的 sfxPlay('pull') ＋ hapEv('tick')）：拉絲那一聲加一下質地微震（照 .tick 的表），不管 tickSpacing
+    case hap(intensity: Double, sharpness: Double)   // v2.68 a bare haptic tap (the web's hapEv; jig, finale, liftPop, peek...): no sound
+    case sfx(kind: String, gain: Double, rate: Double)   // v2.68 a bare sound: "press" or "release" without the haptic that .press / .release bring
     case wall(gain: Double, rate: Double)    // v2.64 B9 撞側牆出聲（sndWall）：落地那個音檔 fx.land，rate 是音高；網頁沒有震動，所以不走 .fx（.fx 的 land 會輕震）
 }
 
@@ -223,6 +225,7 @@ final class SlimeRig {
         var hlx = 0.0, hly = 0.0                         // where the finger holds it, in its own frame
         var fingT: Double? = nil, selfT: Double? = nil, softT: Double? = nil, softX = 0.0, softK: Double? = nil
         var catT: Double? = nil, lookAt: Double? = nil, crashAt: Double? = nil
+        var hjT: Double? = nil, placeT: Double? = nil, stT: Double? = nil, gx0 = 0.0, gy0 = 0.0, gSet = false   // v2.68 P10: last hit-squash, when you put it down (0.3R or more dragged), since when it has been still, where it was when you took hold
         init(im: String, kind: String, tap: Double, w: Double, h: Double, ox: Double, oy: Double, px: [Double], py: [Double], nx: [Double], ny: [Double],
              r: Double, hw: Double, base: Double, m: Double, I: Double, x: Double, y: Double, t: Double) {
             self.im = im; self.kind = kind; self.tap = tap; self.w = w; self.h = h; self.ox = ox; self.oy = oy
@@ -453,6 +456,23 @@ final class SlimeRig {
     private var lastSdt = 1.0 / 240
     // MARK: v2.68 P1 (web PSDT, PACC, SUBN, RG): every substep is a fixed 1/240 s; the accumulator keeps the remainder between frames (sub240 0: the v2.66 split, round(dt×240) steps of dt/n)
     private var psdt = 1.0 / 240, pacc = 0.0, subN = 4
+    // MARK: v2.68 P2 jig (web JIG, JIGM, jigKick): the squash on touch, shared by P3, P5, P6, P7, P10
+    private var jigT0 = -9.0, jigA = 0.0, jigH = 0.0, jigF = 4.5, jigTau = 0.15, jigSrc = "", jigS: UInt32 = 20261216
+    /// set by the controller (web curMat): the jig's Q follows the material (clay 3.6 Hz, mochi 4.5, jelly 6)
+    var materialKey = "mochi"
+    // MARK: v2.68 P3 tapChain (web TCH, POSE, SWAY)
+    private struct TchJob { var at: Double; var w: Bool; var op: String; var k: String }
+    private var tchN = 0, tchLast = -9.0, tchNN = 7, tchBag: [String] = [], tchLastK = "", tchChains = 0, tchPuff = 0.0, tchPuffE = 0.0
+    private var tchCool = -9.0, tchSoft = -9.0, tchRel = -9.0, tchRn = 0, tchDn = 0, tchFx = 0.0, tchFy = 0.0, tchLean = -9.0, tchK = ""
+    private var tchQ: [TchJob] = [], tchWig: (t0: Double, T: Double)? = nil, tchS: UInt32 = 1
+    private struct PoseP { var t0: Double; var sx: Double; var sy: Double; var atk: Double; var hold: Double; var rel: Double; var wob: Bool }
+    private var poseList: [PoseP] = [], swayTh = 0.0, swayOx = 0.0
+    // P3 hop options (web INTRO.hh, vx, ct, landA)
+    private var introHH = 0.0, introVX = 0.0, introCT = 0.0, introLandA = 0.0
+    // P4 eyeBig: when the eye mode last changed (web EYE.modeT)
+    private var eyeModeT = -9.0
+    // P10 heldBump: was the last finger on the body slow, and when (web HSL)
+    private var hslS = false, hslT = -9.0
     private var rgUntil = -9.0   // relGuard: the time until which the whole body's upward speed is capped (set at the release of a grab that was not a throw)
     /// Eyes: open (blinks, squints while held, shut a moment on a flinch, wide when wary), happy ∩ (purr, happy, hello, your rhythm back),
     /// squeeze > < (pulled to flee, tickled, the start of a run, a yank), sleep ∪.
@@ -472,12 +492,12 @@ final class SlimeRig {
         guard params.eyes >= 0.5, !eyeL.isEmpty, !eyeR.isEmpty else { return nil }
         if let pz = eyePose, effParams.noFlip > 0 {   // v2.29: the gaze and the dodge are already inside the pose
             return EyeView(lx: pz.lx, ly: pz.ly, rx: pz.rx, ry: pz.ry, gx: eyeGX, gy: eyeGY, lookX: 0, lookY: 0, open: eyeOpenD, wide: eyeWideD, blink: eyeBlink,
-                           size: R * params.eyeSize * splitK, spread: max(0.8, min(1.3, hypot(pz.rx - pz.lx, pz.ry - pz.ly) / eyeD0)), mode: t < splitHappy ? .happy : eyeMode)
+                           size: R * params.eyeSize * splitK * eyeBigF(), spread: max(0.8, min(1.3, hypot(pz.rx - pz.lx, pz.ry - pz.ly) / eyeD0)), mode: t < splitHappy ? .happy : eyeMode)
         }
         let l = eyeAt(eyeL), r = eyeAt(eyeR)
         let ga: Double = params.gazeAmp * (1 - 0.8 * eyeDK)   // v2.24: the whole face slides on the body; the closer the finger, the less it slides toward it
         return EyeView(lx: l.x, ly: l.y, rx: r.x, ry: r.y, gx: eyeGX, gy: eyeGY, lookX: eyeGX * ga + eyeDX, lookY: eyeGY * ga * 0.75 + eyeDY, open: eyeOpenD, wide: eyeWideD, blink: eyeBlink,
-                       size: R * params.eyeSize * splitK, spread: max(0.8, min(1.3, hypot(r.x - l.x, r.y - l.y) / eyeD0)), mode: t < splitHappy ? .happy : eyeMode)   // v2.62: A smaller after a tear; happy eyes after a swallow
+                       size: R * params.eyeSize * splitK * eyeBigF(), spread: max(0.8, min(1.3, hypot(r.x - l.x, r.y - l.y) / eyeD0)), mode: t < splitHappy ? .happy : eyeMode)   // v2.62: A smaller after a tear; happy eyes after a swallow
     }
     // B2 sleep: k eases 0...1 (1.6 s falling asleep, 0.25 s waking); lastAny = the last touch anywhere (a tap on empty space counts)
     private var slpSnoreAt = 0.0   // v2.50 next sleeping breath sound
@@ -554,6 +574,7 @@ final class SlimeRig {
             flee(-pullDX, -pullDY, W * (0.45 + 0.35 * moodStrainMax) * params.flee); moodStrainMax = 0; return
         }
         if t - f.tDown < 0.25 && f.stretch < 0.3 {
+            if params.tapChain >= 0.5 && !slpOn && !f.tcs && tchTap(f) { return }   // v2.68 P3: a chain does not flee, add wariness or take comfort off (no taps entry)
             taps = taps.filter { t - $0 < 1 }; taps.append(t)
             moodA = min(1, moodA + 0.3)
             if params.tapSoft >= 0.5 && taps.count < 3 {   // v2.61 D2 (tapSoft): fewer than three within a second is just a touch: no scare, no comfort lost, no cowering; the flinch gets smaller
@@ -618,13 +639,16 @@ final class SlimeRig {
         return a
     }
     /// The happy hop: the intro's hop, once, without travelling (mini: a touch grabs as usual).
-    private func hop() {
-        if sillOn && (sillAir || sillRoute != nil || sillTanV) { return }   // v2.28 窗台: not while falling; v2.30 not on a route
-        guard !introOn, N > 0 else { return }
+    /// v2.68 P3 (web hop(hh, vx, ct, landA)): hh how high (R multiples, 0 = the old 0.3), vx sideways speed (points a second), ct crouch seconds (0 = 0.07), landA the landing squash (0 = the old); true if it got going
+    @discardableResult private func hop(_ hh: Double = 0, _ vx: Double = 0, _ ct: Double = 0, _ landA: Double = 0) -> Bool {
+        if sillOn && (sillAir || sillRoute != nil || sillTanV) { return false }   // v2.28 窗台: not while falling; v2.30 not on a route
+        guard !introOn, N > 0 else { return false }
         var y1 = -1e9
         for i in bnd { y1 = max(y1, Y[i]) }
         introMini = true; introOn = true; introPh = .crouch; introK = 0; introN = 1; introPT = 0; introSq = 0; introFloor = y1
         introU = 1; introS0 = 1; introOX0 = 0; introOY0 = 0; introPX = homeX; introPY = y1
+        introHH = hh; introVX = vx; introCT = ct; introLandA = landA
+        return true
     }
     /// Every frame: the mood follows the hand (the most stretched grabbing finger), the purr, home while fleeing.
     private var tickOn: Bool { Double(tkTimes.count) >= params.tickRev }   // v2.24
@@ -761,20 +785,23 @@ final class SlimeRig {
     private func endIntro() {
         guard introOn else { return }
         introOn = false; introSq = 0; lastTouch = t - 0.8   // life fades in from the start; iv eases back to 1
+        introHH = 0; introVX = 0; introCT = 0; introLandA = 0   // v2.68 P3
     }
     private func introStep(_ dt: Double, _ h: Double) {
         introPT += dt
+        if introVX != 0 && introPh == .air { homeX += introVX * dt }   // v2.68 P3: a sideways hop, home goes with it (not pulled back)
         var y1 = -1e9
         for i in bnd { y1 = max(y1, Y[i]) }
-        let hh = R * (introN > 1 ? introHops[min(introK, 3)] : 0.3), v0 = sqrt(2 * R * introG * hh), tair = 2 * v0 / (R * introG)
+        let hh = introHH > 0 ? R * introHH : R * (introN > 1 ? introHops[min(introK, 3)] : 0.3), v0 = sqrt(2 * R * introG * hh), tair = 2 * v0 / (R * introG)
         switch introPh {
         case .wait:   // a little wobble far away, as if it just saw you
             introSq = 0.05 * sin(min(1, introPT / 0.25) * .pi)
             if introPT >= 0.25 { introPh = .crouch; introPT = 0 }
         case .crouch:
-            introSq = 0.14 * sin(min(1, introPT / 0.07) * .pi / 2)
-            if introPT >= 0.07 {   // take-off: an upward velocity for the whole body (Verlet velocity = this substep minus the last)
-                for i in 0..<N { PY[i] = Y[i] + v0 * h }
+            let ct: Double = introCT > 0 ? introCT : 0.07   // v2.68 P3
+            introSq = 0.14 * sin(min(1, introPT / ct) * .pi / 2)
+            if introPT >= ct {   // take-off: an upward velocity for the whole body (Verlet velocity = this substep minus the last)
+                for i in 0..<N { PY[i] = Y[i] + v0 * h; if introVX != 0 { PX[i] = X[i] - introVX * h } }
                 introPh = .air; introPT = 0; introTair = tair
             }
         case .air:
@@ -785,6 +812,8 @@ final class SlimeRig {
                 introPh = .land; introPT = 0; introSq = 0
                 if introN > 1 { introU = min(1, Double(introK + 1) / Double(introN)) }
                 onEvent?(.fx(kind: "land", gain: 0.25 + 0.5 * ivS, delay: 0))
+                if introVX != 0 { introVX = 0 }
+                if params.jig >= 0.5 { jigKick(introLandA > 0 ? introLandA : 0.03 + 0.02 * min(2, v0 / R), -.pi / 2, "land") }   // v2.68 P2 (web introStep): it really lands, squashed
             }
         case .land:
             if introPT >= (introK + 1 >= introN ? 0.3 : 0.08) {
@@ -857,6 +886,7 @@ final class SlimeRig {
             } else if d[k] < R * WALLK.near {
                 wallIn[k] = true
                 let sp: Double = max(v[k], wallV[k])
+                if !quiet && params.hitJig >= 0.5 && sp >= 3 && !hitGrab() { jigKick(min(0.18, 0.04 + 0.02 * sp), k == 0 ? .pi : 0, "hit") }   // v2.68 P10 hitJig: it hit the side wall fast (3R a second and up, no finger on it)
                 if !quiet && wallCD <= 0 && sp >= WALLK.v0 {
                     let q: Double = min(1, (sp - WALLK.v0) / (WALLK.v1 - WALLK.v0))
                     let g: Double = WALLK.g0 + (WALLK.g1 - WALLK.g0) * q, r: Double = WALLK.r0 + (WALLK.r1 - WALLK.r0) * q
@@ -1002,6 +1032,7 @@ final class SlimeRig {
         var grainI = 0, grR = 0.0, grT = -9.0        // v2.25 F5: press grains played, contact size at the last grain, its time
         var tkP = 0.0, far = false, reachN: Int?     // v2.24: travel since the last turn (tickle or rub); moved off its spot (0.15R, it is no longer just a press); mem count before the reach strip
         var saidProt = false, saidPurr = false       // v2.22 E1: protested / hummed once this grab
+        var tcs = false, flpD = false, flpS = false, flpZ = 0   // v2.68 P3 (asleep when it landed: not part of a chain), P6 (lift: done, bottom touched the sill, frames off the sill)
         var scared = false                           // v2.63 D3 (holdScared; web f.scared): held open while very wary, it protested this grab; it walks off when let go
         var dragMax = 0.0                            // v2.22: how far this grab dragged it (E3)
         var tickAt = 0.0, tickNext = 0.0             // texture ticks: travel at the last tick, spacing to the next (提案第 13 條)
@@ -2514,6 +2545,13 @@ final class SlimeRig {
                 if y < clusters[gi].yc { f.flatOn = true; f.h0 = max(R * 0.5, y1 - y0); f.bot = y1; f.flat = 1 }
             }
         }
+        if grab && params.jig >= 0.5 && !fingers.values.contains(where: { $0.mode == .grab }) && !clusters.isEmpty {   // v2.68 P2 (web down()): the frame the finger lands, squashed along the line from the finger to the centre (on the centre: straight down); on a phone also by how hard it pressed (0.75...1.25)
+            let tcm: Double = tchDown(f)
+            let dx: Double = clusters[gi].xc - x, dy: Double = clusters[gi].yc - y, near: Bool = hypot(dx, dy) < 0.2 * R
+            let pf: Double = params.sndB2 >= 0.5 ? pressForce(force: force, radius: radius) : 0.7
+            let fm: Double = pf == 0.7 ? 1 : 0.75 + 0.5 * max(0, min(1, (pf - B2Set.lo) / max(1e-6, B2Set.hi - B2Set.lo)))
+            jigKick(Self.jigDown, near ? -.pi / 2 : atan2(dy, dx), "down", tcm * fm)
+        } else if grab { _ = tchDown(f) }
         fingers[id] = f
         if grab && params.strokeV > 0 && params.inertiaHz > 0 {   // v2.26 F6: a second finger right after the first is a pinch or a two-finger pull: the first goes back to a grab
             f.judge = true
@@ -2753,6 +2791,7 @@ final class SlimeRig {
             if strokeOn && f.mode == .push && sp >= mat.strokeV && (insideBody(f.rawX, f.rawY) || nearBody(f.rawX, f.rawY, R * 0.22)) {   // sliding in from outside is a stroke too
                 f.mode = .stroke; f.lure = false; f.slowT = 0; f.on = true; f.hitT = t; f.pushed = true
                 onEvent?(.nudge)
+                if params.jig >= 0.5 && !clusters.isEmpty { jigKick(Self.jigStroke, atan2(clusters[gi].yc - f.y, clusters[gi].xc - f.x), "stroke") }   // v2.68 P2: sliding in from outside
             }
             if f.mode == .grab && tentSlip(f, id: id) { continue }
             if f.mode == .grab {
@@ -2869,6 +2908,16 @@ final class SlimeRig {
         if f.mode == .grab && !quiet { moodRelease(f) }
         if f.mode == .grab && !quiet && f.scared && params.holdScared >= 0.5 && params.emo >= 0.5 && !escOn { flee(-pullDX, -pullDY, W * 0.22 * params.flee) }   // v2.63 D3: held open while scared, it protested; let go, it walks off the other way (as far as the old slip)
         if f.mode == .grab && !quiet && params.life2 >= 0.5 { lifeRelease(f) }
+        if f.mode == .grab && !quiet && params.snap >= 0.5 && params.jig >= 0.5 && !slpOn && bodyStretch(f) >= Self.snapMin && !clusters.isEmpty {   // v2.68 P5 snap: let go pulled open 0.5R or more, it squashes along the line from the body's centre to the finger, stretches, squashes again (the shared jig; only the reference shape for 0.5 s, the remembered shape is untouched)
+            let gx: Double = clusters[gi].xc, gy: Double = clusters[gi].yc
+            let h: Double = atan2(f.fy - gy, f.fx - gx), ch = cos(h), sh = sin(h)
+            if hypot(f.fx - gx, f.fy - gy) >= Self.snapFar * R && hypot(f.vxS, f.vyS) < R * Self.snapSlow {
+                var lo = 1e9, hi = -1e9
+                for i in bnd { let q = X[i] * ch + Y[i] * sh; if q < lo { lo = q }; if q > hi { hi = q } }
+                let L: Double = max(R, hi - lo)
+                jigKick(min(Self.snapMax, Self.snapBase + Self.snapSlope * bodyStretch(f), Self.snapCap * R / L), h, "snap")
+            }
+        }
         if f.mode == .grab && !quiet { impAsk(f) }
         if f.mode == .grab && !quiet { e2Release(f) }   // v2.22
         if (f.mode == .grab || f.mode == .stroke) && !quiet && !escOn { eyeUser = t + 1.2 }   // v2.23: let go, it looks at you
@@ -3101,6 +3150,7 @@ final class SlimeRig {
             f.slLX = f.x; f.slLY = f.y
             f.tgx = tx; f.tgy = ty; f.lagK = lagK(f, dt, lag: mat.lag, sf: mat.startFollow >= 0.5, mv: sfMv)   // v2.38: the target first; chased after the two-finger limit (pairStep). v2.64 B8 起步跟手在 lagK
             if f.mode == .grab {
+                if params.jig >= 0.5 && jigA > 0 && jigSrc == "down" && hypot(f.x - f.ax, f.y - f.ay) > 0.15 * R { jigA *= exp(-dt / 0.05) }   // v2.68 P2: the finger moved off where it landed (a pull, not a press): the squash lets go within 50 ms
                 let st = hypot(ex, ey) / R, step = Int(floor(st * 2.5))
                 f.stretch = st; f.ex = ex; f.ey = ey
                 do {   // v2.63 B1 B3 (pullFx; web: the same line): the farthest the real finger got from where it took hold, and how fast it opens new ground
@@ -3403,7 +3453,7 @@ final class SlimeRig {
         impStep(dt)   // v2.20
         e1Step(); e2Step(dt)   // v2.22
         if params.tapBack >= 0.5 || tbAt >= 0 || tbUntil >= 0 { tbStep() }   // v2.64 D8 頂回來（網頁：e2Step 後面）
-        sleepStep(dt); napStep(dt); echoStep(dt)   // v2.23 B2, C6; v2.63 C9 nap at your hand (web: the same place)
+        sleepStep(dt); napStep(dt); echoStep(dt); tchStep(dt)   // v2.68 P3 tchStep; v2.23 B2, C6; v2.63 C9 nap at your hand (web: the same place)
         greetStep()   // v2.63 C4 (web: right after sleepStep, echoStep)
         if brOn {   // v2.63 大腦 (web: if(SILL.on)sillStepPre(); brainStep(dt,engaged); before lifeStep). sillStepPre again before the substeps, as before: it only reads the fingers
             if sillOn { sillStepPre() }
@@ -3603,6 +3653,8 @@ final class SlimeRig {
             let e: Double = u < 0 ? 0 : (u < 0.3 ? u / 0.3 : (u < Self.rubvSpread ? 1 : max(0, 1 - (u - Self.rubvSpread) / 0.5)))
             posX *= 1 + 0.05 * e; posY *= 1 - 0.06 * e
         }
+        if tchPuffE > 0 { posY *= 1 + tchPuffE; posX /= 1 + 0.5 * tchPuffE }   // v2.68 P3 (web substep): holding it in, a little taller
+        if let pe = poseEval() { posX *= pe.0; posY *= pe.1 }   // v2.68 P3: posePulse's proportions (the chain's endings; P8, P9 use it too)
         if shkT0 > 0 && t >= shkT0 && t < shkT0 + 0.6 { trm += R * 0.025 * shkAmp * exp(-(t - shkT0) / 0.2) * (reduceMotion ? 0.5 : 1) }   // v2.19 shaking off: the outline trembles too
         if sphP > 0 { trm += R * SplitK.trm * sphP * sphP * (reduceMotion ? 0.5 : 1) }   // v2.65 #3 快撐不住了：發抖（跟 tremble 開關無關，這是警告；減少動態減半）
         if iv3(mat.e3) { posX *= 1 - 0.02 * impShownTrust + 0.04 * impShownWary; posY *= 1 + 0.05 * impShownTrust - 0.06 * impShownWary }   // v2.22 E3: trusting rounder, taller; wary flatter
@@ -3722,6 +3774,14 @@ final class SlimeRig {
             let u = strH - atan2(clusters[gi].sn, clusters[gi].cs), cu = cos(u), su = sin(u), ka = strK - 1, kb = 1 / strK - 1
             let d00 = 1 + ka * cu * cu + kb * su * su, d01 = (ka - kb) * cu * su, d11 = 1 + ka * su * su + kb * cu * cu
             m00 = bsx * flS * d00; m01 = bsx * flS * d01; m10 = bsy * flS * d01; m11 = bsy * flS * d11
+        }
+        if mat.jig >= 0.5 && jigA > 0 {   // v2.68 P2 (web substep): the squash on touch, area kept (determinant 1), M ← M·D like STR; into psm, so memory takes it off
+            let k = jigK()
+            if k != 1 {
+                let D = jigD(k, jigH - atan2(clusters[gi].sn, clusters[gi].cs))
+                let n00 = m00 * D.0 + m01 * D.1, n01 = m00 * D.1 + m01 * D.2, n10 = m10 * D.0 + m11 * D.1, n11 = m10 * D.1 + m11 * D.2
+                m00 = n00; m01 = n01; m10 = n10; m11 = n11
+            }
         }
         if splitMx.m00 != 1 || splitMx.m01 != 0 || splitMx.m10 != 0 || splitMx.m11 != 1 {   // v2.62 torn, A smaller; merging, squashed and springing up (already in the reference shape's frame)
             let q = splitMx
@@ -5627,7 +5687,7 @@ final class SlimeRig {
     /// left (A7; not while fleeing or on the happy hop).
     private func lifeRelease(_ f: Finger) {
         let st = bodyStretch(f)   // v2.20: dragged along a long way is not a hard pull
-        if lv(params.lifeFlinch) && st > 1 { shkAt = t + 0.3; shkAmp = min(1, 0.4 + (st - 1) / 1.5) }
+        if lv(params.lifeFlinch) && st > 1 && !(params.snap >= 0.5 && params.jig >= 0.5) { shkAt = t + 0.3; shkAmp = min(1, 0.4 + (st - 1) / 1.5) }   // v2.68 P5: snap replaces the shake-off
         if lv(params.lifeBreath) && st > 1.5 { exert = max(exert, min(1, 0.3 + (st - 1.5) * 0.35)) }
         if slpOn { lifeSt = .sleep; return }   // v2.61 C1: it only turned over
         if lv(params.lifeAttend) && !escOn && !introOn && !clusters.isEmpty && hypot(f.fx - clusters[gi].xc, f.fy - clusters[gi].yc) > R * 0.4 {
@@ -5643,12 +5703,13 @@ final class SlimeRig {
         if let s = flSay, t >= s.at || flAt != s.at { flSay = nil; onEvent?(.voice(kind: s.kind, gain: s.gain, rate: s.rate)) }   // v2.63 B5 (web: the same line): the startle on the flinch's frame; the flinch cancelled or moved, at once
         if flAt > 0 && t >= flAt {
             let byTouch: Bool = flAt == flTapAt, byTap: Bool = params.tapSoft >= 0.5 && byTouch   // byTouch: v2.63 D4
+            let tc: Bool = byTouch && params.tapChain >= 0.5 && !slpOn   // v2.68 P3: in a chain your touch's flinch is not worn down by habit, not capped by tapSoft, at least 0.09 (about 3 mm); every one sounds and taps
             flAt = -9
             if lv(params.lifeFlinch) {
                 let pre: Double = (flPre == .rest ? 1.2 : (flPre == .go ? 0.8 : 1)) * flBoost
-                var a = params.flinchAmp * pre * (moodC > 0.3 ? 0.5 : 1) * flH * (reduceMotion ? 0.5 : 1) * (iv2(params.impC5) ? 1 + 1.2 * impWary : 1)   // v2.20 C5
+                var a = params.flinchAmp * pre * (moodC > 0.3 ? 0.5 : 1) * (tc ? 1 : flH) * (reduceMotion ? 0.5 : 1) * (iv2(params.impC5) ? 1 + 1.2 * impWary : 1)   // v2.20 C5
                 a *= brainFlinch()   // v2.63 心情 (web: …*brainFlinch() on the same line)
-                if byTap {   // v2.61 D2: the more light taps, the smaller
+                if byTap && !tc {   // v2.61 D2: the more light taps, the smaller
                     a = min(a, flTc)
                     if flTapQ { tapCap(a) }
                 }
@@ -5658,13 +5719,14 @@ final class SlimeRig {
                     if iv3(params.e2) && clusters.indices.contains(gi) { leanT = t; leanA = atan2(flBY - clusters[gi].yc, flBX - clusters[gi].xc); leanS = 1 }
                 }
                 flBk = 0
-                flAmp = a; flT0 = t; flH *= 0.55; flBoost = 1; cutSniffs()
+                if tc { a = max(a, 0.09) }
+                flAmp = a; flT0 = t; if !tc { flH *= 0.55 }; flBoost = 1; cutSniffs()
                 if lv(params.lifeBreath) { exert = max(exert, 0.1 + 2 * a) }   // a quick breath in with it
-                if byTouch && params.flinchFx >= 0.5 && a >= FlxSet.lo * params.flinchAmp {   // v2.63 D4 (web: the same line): a small sound and a light tap on this frame; a pop just sounded, the tap only
+                if byTouch && params.flinchFx >= 0.5 && (tc || a >= FlxSet.lo * params.flinchAmp) {   // v2.63 D4 (web: the same line): a small sound and a light tap on this frame; a pop just sounded, the tap only
                     let k: Double = min(1, a / max(1e-6, params.flinchAmp))
                     let quiet: Bool = t >= flxRelT && t - flxRelT < FlxSet.win
                     if !quiet { flxSndT = t }
-                    onEvent?(.flinch(gain: quiet ? 0 : FlxSet.gain * k, hap: FlxSet.hap * k))
+                    onEvent?(.flinch(gain: quiet ? 0 : FlxSet.gain * k, hap: tc ? min(0.5, 0.25 + 0.04 * Double(max(1, tchDn))) : FlxSet.hap * k))
                 }
             }
         }
@@ -7201,6 +7263,10 @@ final class SlimeRig {
     /// E2 a tap (under 0.25 s, not pulled): after the flinch it leans toward your finger and says "pu"; wary, it leans away.
     private func e2Release(_ f: Finger) {
         guard iv3(params.e2), !slpOn, t - f.tDown < 0.25, f.stretch < 0.3, !clusters.isEmpty else { return }   // v2.61 C1: !slpOn (and in impAsk)
+        if params.tapChain >= 0.5 && tchRel == t && tchRn >= 2 {   // v2.68 P3: from the chain's second tap on no lean and no push back; the "poke" sound gets higher each time
+            onEvent?(.voice(kind: "poke", gain: 0.55, rate: min(1.3, pow(1.04, Double(tchRn - 1))) * (1 + 0.1 * impTrust - 0.08 * impWary) * params.voicePitch))
+            return
+        }
         let bm = brainM   // v2.63 心情: in a bad mood it leans away, in a good one it wags too (a poke is play)
         leanT = t + 0.3; leanA = atan2(f.fy - clusters[gi].yc, f.fx - clusters[gi].xc); leanS = impWary > 0.4 || bm < -0.35 ? -1 : 1; if bm > 0.35 { wagT = t + 0.35 }; voice("poke", 0.7)
         if params.tapBack >= 0.5 { tbArm(f) }   // v2.64 D8：傾完再頂回來
@@ -7605,7 +7671,11 @@ final class SlimeRig {
         var mode: EyeMode = slpK > 0.65 ? .sleep : (squeeze ? .squeeze : (happy ? .happy : .open))
         let sbb: Double? = params.slowBlink >= 0.5 ? sblStep(dt, mode) : nil   // v2.64 D8 慢眨：這段換回睜眼的形狀，眨眼量照慢眨的曲線
         if sbb != nil { mode = .open }
-        if mode != eyeMode { eyeMode = mode; if mode == .open { eyeBlinkT = t - 0.08 } }   // back to open: opening from shut
+        if params.eyeBig >= 0.5 {   // v2.68 P4: > < stays at least 0.6 s, ∩ at least 1 s before the eyes open again (sleep and the slow blink win; any other expression changes at once)
+            if eyeModeT > t { eyeModeT = t - 9 }
+            if mode == .open && sbb == nil && ((eyeMode == .squeeze && t - eyeModeT < 0.6) || (eyeMode == .happy && t - eyeModeT < 1)) { mode = eyeMode }
+        }
+        if mode != eyeMode { eyeMode = mode; eyeModeT = t; if mode == .open { eyeBlinkT = t - 0.08 } }   // back to open: opening from shut
         var open = 1.0, wide = 1.0
         if slpOn || slpK > 0.02 { open = max(0, 1 - slpK * 1.5) }
         if let g { open = min(open, t - g.tDown < 0.3 ? 0.55 : 0.8) }
@@ -7649,8 +7719,8 @@ final class SlimeRig {
     /// The correction eases in over 0.05 s; an eye really outside is clamped back this very frame. Port of the web's `eyePose`.
     private func eyePoseStep(_ dt: Double) {
         guard effParams.noFlip > 0, !eyeL.isEmpty, !eyeR.isEmpty, !clusters.isEmpty, bnd.count >= 3 else { eyePose = nil; return }
-        let l = eyeAt(eyeL), r = eyeAt(eyeR), S = R * params.eyeSize, ga: Double = params.gazeAmp * (1 - 0.8 * eyeDK)
-        let ox: Double = (eyeGX * ga + eyeDX) * S, oy: Double = (eyeGY * ga * 0.75 + eyeDY) * S
+        let l = eyeAt(eyeL), r = eyeAt(eyeR), S0 = R * params.eyeSize, S = S0 * eyeBigF(), ga: Double = params.gazeAmp * (1 - 0.8 * eyeDK)   // v2.68 P4: the eye itself is bigger (S), where it looks keeps the old amount (S0)
+        let ox: Double = (eyeGX * ga + eyeDX) * S0, oy: Double = (eyeGY * ga * 0.75 + eyeDY) * S0
         let P = boundaryPoints()
         let M: Double = S * 0.118 * (params.skin >= 0.5 ? 0.68 : 1) + R * 0.02   // one eye's height (the jelly skin draws the eyes at 0.68)
         let g0 = atan2(clusters[gi].sn, clusters[gi].cs)
@@ -8606,6 +8676,7 @@ extension SlimeRig {
 
     /// selfMove（bumpSoft）：牠自己在動：身上沒有手指、1.5 秒內沒被碰、不在空中、沒在跳
     private func selfMove() -> Bool {
+        if params.bumpSoft >= 0.5 && params.tapChain >= 0.5 && t < tchSoft && fingers.isEmpty { return true }   // v2.68 P3: the chain's ending, one second of touching things only wobbles them
         if !(params.bumpSoft >= 0.5) || sillAir || sillHop != nil || sillGrab || (t >= lastTouch && t - lastTouch < 1.5) { return false }
         for f in fingers.values where f.mode == .grab || f.mode == .stroke || (f.mode == .push && t - f.hitT < 0.5 && !f.lure) { return false }
         return true
@@ -8626,7 +8697,7 @@ extension SlimeRig {
         let lim = R * 0.4
         if ok { for i in stride(from: 0, to: N, by: 7) where abs(X[i] - dbX[i]) > lim || abs(Y[i] - dbY[i]) > lim { ok = false; break } }   // 重擺、換層那種瞬間移動不算
         if ok {
-            let K: Double = 14 * params.decoPush, vc = 3000.0, selfM = selfMove()
+            let K: Double = 14 * params.decoPush, vc = 3000.0, hsl = heldSlow(), selfM = selfMove() || jigHit() || hsl
             for k in props.indices {
                 var p = props[k]
                 if p.gone || p.alpha < 0.6 || p.held != nil || (drOn && drRecent(p.catT, 1.5)) { continue }   // v2.46 牠正在推的那件：偽足縮回來時不把它帶回來
@@ -8656,7 +8727,8 @@ extension SlimeRig {
                     if p.tc > 0 { p.va += mx * kk / p.base * 0.6 }   // 站在窗台上：底被窗台卡住、上面被帶著走，所以往被帶的方向晃
                 }
                 if sp > R * 0.5 { p.lastHit = t; p.selfT = t }
-                if sp > R * 2.2 && !(soft && drRecent(p.softK, 6)) { if soft { p.softK = t }; propKnock(&p, min(1, sp / (R * 9))) }
+                if params.hitJig >= 0.5 && sp >= R * 3 && !drRecent(p.hjT, 0.5) && !hitGrab() { p.hjT = t; jigKick(min(0.18, 0.04 + 0.02 * sp / R), atan2(ey, ex), "hit") }   // v2.68 P10 hitJig: it hit a thing fast (3R a second and up, no finger on it): it squashes too, along the hit
+                if sp > R * 2.2 && !(soft && drRecent(p.softK, 6)) && !(hsl && soft) { if soft { p.softK = t }; propKnock(&p, min(1, sp / (R * 9))) }
                 props[k] = p
             }
             for k in hangs.indices where hangs[k].on && hangs[k].held == nil {
@@ -9044,5 +9116,215 @@ extension SlimeRig {
     /// web setup(): every state of this batch back to zero (lessons 28, 59, 62)
     func resetV268() {
         rgUntil = -9; pacc = 0
+        jigReset(); tchReset(); poseList.removeAll(); swayTh = 0; swayOx = 0
+        introHH = 0; introVX = 0; introCT = 0; introLandA = 0; eyeModeT = -9; hslS = false; hslT = -9
     }
+
+    // MARK: P2 jig (web JIG, jigKick, jigK, jigD, jigHit)
+    /// where the squash comes from: JIGA.down 0.2 (the spec said 0.13; measured on screen 0.13 only widened it 3.2 mm in 40 ms, the body follows a target only 4 tenths of the way), stroke 0.1
+    fileprivate static let jigDown = 0.2, jigStroke = 0.1
+    fileprivate static let jigM: [String: (f: Double, tau: Double)] = ["clay": (3.6, 0.13), "mochi": (4.5, 0.15), "jelly": (6, 0.2)]
+    fileprivate static let tchJig = 1.15   // web TCHK.jig: in a chain the squash is multiplied by this (mochi gave only 2.5 to 3 mm a tap, the spec wants 3 mm)
+    fileprivate static let snapBase = 0.12, snapSlope = 0.12, snapMax = 0.3, snapCap = 0.45, snapMin = 0.2, snapFar = 0.4, snapSlow = 3.0   // web SNAPK
+    fileprivate func jigRnd() -> Double { jigS = jigS &* 1664525 &+ 1013904223; return Double(jigS) / 4294967296 }
+    fileprivate func jigReset() { jigT0 = -9; jigA = 0; jigH = 0; jigSrc = ""; jigS = 20261216 }
+    fileprivate func jigRem() -> Double { let u = t - jigT0; return u < 0 || u > 6 * jigTau ? 0 : jigA * exp(-u / jigTau) }
+    /// A the squash (0.13 a finger landing), h the direction it is squashed along (world angle), src where it came from ("down", "stroke", "land"...), mul × more. The remains of the old one × 0.8 bigger than the new: not overwritten
+    @discardableResult fileprivate func jigKick(_ A: Double, _ h: Double, _ src: String, _ mul: Double = 1) -> Bool {
+        guard params.jig >= 0.5 else { return false }
+        let q: (f: Double, tau: Double) = Self.jigM[materialKey] ?? (4.5, 0.15)
+        var a: Double = A * (0.85 + 0.3 * jigRnd()) * mul
+        if slpOn { a *= 1.3 }
+        if reduceMotion { a *= 0.5 }
+        if a <= 0 { return false }
+        if jigRem() * 0.8 > a { return false }
+        jigT0 = t; jigA = a; jigH = h; jigSrc = src; jigF = q.f * (slpOn ? 0.8 : 1); jigTau = q.tau * (slpOn ? 1.2 : 1)
+        onEvent?(.hap(intensity: 0.25 + 0.45 * min(1, a / 0.2), sharpness: 0.3))
+        return true
+    }
+    fileprivate func jigK() -> Double {
+        if jigA <= 0 { return 1 }
+        let u = t - jigT0
+        if u < 0 || u > 6 * jigTau { return 1 }
+        return 1 - jigA * (1 - exp(-u / 0.015)) * exp(-u / jigTau) * cos(2 * .pi * jigF * u)
+    }
+    /// the symmetric matrix that scales by k along u and 1/k across (determinant 1): (d00, d01, d11)
+    fileprivate func jigD(_ k: Double, _ u: Double) -> (Double, Double, Double) {
+        let cu = cos(u), su = sin(u), a = k - 1, b = 1 / k - 1
+        return (1 + a * cu * cu + b * su * su, (a - b) * cu * su, 1 + a * su * su + b * cu * cu)
+    }
+    /// your finger's touch just now: a thing beside it only wobbles (the same soft rule as when it moves by itself)
+    fileprivate func jigHit() -> Bool { params.jig >= 0.5 && jigA > 0 && t - jigT0 < 6 * jigTau && (jigSrc == "down" || jigSrc == "stroke") }
+
+    // MARK: P10 pieces (web hitGrab, heldSlow)
+    fileprivate func hitGrab() -> Bool { fingers.values.contains { $0.mode == .grab } }
+    /// your finger on the body (rubbing, pressing, dragging slowly: smoothed speed under 5.7R a second, about 10 cm): what it bumps only wobbles. Let go, the last frame's slowness holds for 2.4 s (the body springing back); a throw (5.7R and up) is not covered
+    fileprivate func heldSlow() -> Bool {
+        guard params.heldBump >= 0.5 else { return false }
+        if fingers.isEmpty { return hslS && drRecent(hslT, 2.4) }
+        var n = 0
+        for f in fingers.values {
+            if f.mode != .grab && f.mode != .stroke { continue }
+            if f.mode == .stroke && !f.on { continue }
+            if hypot(f.vxS, f.vyS) >= R * 5.7 { hslS = false; return false }
+            n += 1
+        }
+        if n > 0 { hslS = true; hslT = t }
+        return n > 0
+    }
+
+    // MARK: P3 tapChain (web TCH; posePulse / swayTo are shared with P8, P9)
+    fileprivate func tchRnd() -> Double { tchS = tchS &* 1664525 &+ 1013904223; return Double(tchS) / 4294967296 }
+    fileprivate func tchReset() {
+        tchN = 0; tchLast = -9; tchNN = 7; tchBag = []; tchLastK = ""; tchChains = 0; tchPuff = 0; tchPuffE = 0; tchQ = []
+        tchCool = -9; tchSoft = -9; tchRel = -9; tchRn = 0; tchDn = 0; tchLean = -9; tchWig = nil; tchK = ""
+        tchS = UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970 * 1000))   // the web seeds from the time (no Math.random): each opening differs
+    }
+    fileprivate func posePulse(_ sx: Double, _ sy: Double, _ atk: Double, _ hold: Double, _ rel: Double, _ wob: Bool) {
+        poseList.append(PoseP(t0: t, sx: sx, sy: sy, atk: atk, hold: hold, rel: rel, wob: wob))
+    }
+    /// the product of every pulse's envelope on the rest shape's proportions (nil = nothing going on)
+    fileprivate func poseEval() -> (Double, Double)? {
+        if poseList.isEmpty { return nil }
+        var ax = 1.0, ay = 1.0
+        var i = poseList.count - 1
+        while i >= 0 {
+            let q = poseList[i], u = t - q.t0, u1 = q.atk + q.hold, end = u1 + q.rel + (q.wob ? 0.7 : 0)
+            if u > end || u < -1 { poseList.remove(at: i); i -= 1; continue }
+            var e = 0.0
+            if u < 0 { e = 0 }
+            else if u < q.atk { let r = u / q.atk; e = r * r * (3 - 2 * r) }
+            else if u < u1 { e = 1 }
+            else if u < u1 + q.rel { let r = (u - u1) / q.rel; e = 1 - r * r * (3 - 2 * r) }
+            if q.wob && u >= u1 {
+                let env: Double = u < u1 + q.rel ? min(1, (u - u1) / 0.05) : exp(-(u - u1 - q.rel) / 0.15)
+                e += 0.3 * sin(2 * .pi * 4 * (u - u1)) * exp(-(u - u1) / 0.15) * env * (reduceMotion ? 0.5 : 1)
+            }
+            let rm: Double = reduceMotion ? 0.5 : 1
+            ax *= 1 + (q.sx - 1) * e * rm; ay *= 1 + (q.sy - 1) * e * rm
+            i -= 1
+        }
+        return (ax, ay)
+    }
+    /// the whole body turns to th (radians) round the centre and moves sideways ox (left and right through moveHome: the position and the previous one together, no speed left); a finger on it clears it
+    fileprivate func swayTo(_ th: Double, _ ox: Double, _ dt: Double) {
+        if fingers.values.contains(where: { $0.mode == .grab }) { swayTh = 0; swayOx = 0; return }
+        let d = th - swayTh
+        swayTh = th
+        if d != 0 && !clusters.isEmpty { rotateFree(by: d, around: clusters[gi].xc, clusters[gi].yc) }
+        let dox = ox - swayOx
+        swayOx = ox
+        if dox != 0 { moveHome(dox, 0, dt > 0 ? dt : 1.0 / 60) }
+    }
+    /// down(): which tap of the chain this is (the same number tchTap counts at release); the multiple for this touch's squash (from the third on each one bigger)
+    fileprivate func tchDown(_ f: Finger) -> Double {
+        tchDn = 0; f.tcs = slpOn
+        if !(params.tapChain >= 0.5) || slpOn { return 1 }
+        let n: Int = t < tchCool ? 1 : (t - tchLast <= 2 ? tchN + 1 : 1)
+        tchDn = n
+        return Self.tchJig * (n >= 3 ? min(0.2 / 0.13, (0.13 + 0.015 * Double(n - 1)) / 0.13) : 1)
+    }
+    fileprivate func tchPick() -> String {
+        tchChains += 1
+        var k = ""
+        if tchChains % 8 == 0 { k = "melt" }
+        else {
+            if tchBag.isEmpty {
+                var b = ["hop", "puddle", "tall", "wig"]
+                var i = 3
+                while i > 0 { let j = min(i, Int(tchRnd() * Double(i + 1))); b.swapAt(i, j); i -= 1 }
+                if b[0] == tchLastK { b.append(b.removeFirst()) }
+                tchBag = b
+            }
+            k = tchBag.removeFirst()
+        }
+        tchLastK = k
+        return k
+    }
+    /// a quick tap let go (moodRelease): true = the chain took it
+    fileprivate func tchTap(_ f: Finger) -> Bool {
+        tchRel = t; tchFx = f.fx; tchFy = f.fy
+        if t < tchCool { tchN = 0; tchLast = -9; tchRn = 1; return true }   // within 1.5 s of an ending a tap is an ordinary one; the next counts from the first again
+        if tchN == 0 || t - tchLast > 2 { tchN = 0; tchNN = tchChains == 0 ? 4 + Int(tchRnd() * 3) : 6 + Int(tchRnd() * 4) }
+        tchN += 1; tchLast = t; tchRn = tchN
+        if tchN >= 3 { tchPuff = min(0.1, 0.025 * Double(tchN - 2)); eyeSqU = max(eyeSqU, t + 0.3) }
+        if tchN >= tchNN {
+            let k = tchPick()
+            tchQ.append(TchJob(at: t + 0.12, w: true, op: "fx", k: k))
+            tchN = 0; tchCool = t + 1.5; tchK = k
+        }
+        return true
+    }
+    fileprivate func tchBlocked(_ x: Double, _ dir: Double) -> Bool {
+        guard !clusters.isEmpty else { return false }
+        let y = clusters[gi].yc
+        for dx in [0.0, dir * R * 0.8] { for dy in [0.0, R * 0.6] { if propAt(x + dx, y + dy) >= 0 { return true } } }
+        return false
+    }
+    /// the hop after "hop" and "melt": scared of strangers (trust < 0.25) it steps 0.6R away from your finger, trusting it jumps straight up and leans toward your finger on landing; against a wall or a thing it jumps straight up 0.6R
+    @discardableResult fileprivate func tchHop() -> Bool {
+        guard !clusters.isEmpty else { return false }
+        var dir = 0.0
+        let xc = clusters[gi].xc
+        if impTrust < 0.25 {
+            dir = sgn(xc - tchFx)
+            if dir == 0 { dir = tchRnd() < 0.5 ? -1 : 1 }
+            let tx = xc + dir * 0.6 * R
+            if (sillOn && abs(sillClampX(tx) - tx) > 0.5) || tchBlocked(tx, dir) { dir = 0 }
+        }
+        let far: Bool = impTrust < 0.25 && dir != 0, hh: Double = far ? 0.5 : 0.6, tair: Double = 2 * sqrt(2 * hh / introG)
+        let ok: Bool = hop(hh, far ? dir * 0.6 * R / tair : 0, 0.05, 0.2)
+        if ok && !far && impTrust >= 0.25 { tchLean = t + 0.05 + tair }
+        return ok
+    }
+    fileprivate func tchFxRun(_ k: String) {
+        tchPuff = 0; happyT = t; eyeUser = t + 1.2
+        if params.imp >= 0.5 { impTrust = min(1, impTrust + 0.04 * params.trRate) }
+        onEvent?(.hap(intensity: 0.6, sharpness: 0.3)); tchSoft = t + 1
+        voiceLast = -9
+        if k == "hop" { tchHop(); voice("happy", 0.8) }
+        else if k == "puddle" {   // wider 1.3×, lower, in 0.12 s, held 0.9 s, 0.35 s "pop" back and two wobbles
+            posePulse(1.3, 1 / 1.3, 0.12, 0.9, 0.35, true); voice("mmm", 0.7)
+            onEvent?(.hap(intensity: 0.3, sharpness: 0.2))   // the web's finale-hold: a 0.3 continuous buzz while it lies flat; here one tap (no continuous channel for it)
+            tchQ.append(TchJob(at: t + 1.02, w: false, op: "pop", k: ""))
+        }
+        else if k == "tall" { posePulse(0.8, 1.25, 0.12, 0.28, 0.2, true); voice("happy", 0.7) }
+        else if k == "wig" { tchWig = (t0: t, T: 0.9); voice("giggle", 0.8) }
+        else { posePulse(1.4, 1 / 1.4, 0.3, 1.2, 0.25, true); voice("mmm", 0.6); tchQ.append(TchJob(at: t + 1.5, w: true, op: "meltHop", k: "")) }   // melt: wide 1.4× for 1.2 s, then the hop
+    }
+    fileprivate func tchStep(_ dt: Double) {
+        if !(params.tapChain >= 0.5) { if tchPuffE != 0 || !tchQ.isEmpty || tchWig != nil || tchN != 0 { tchReset() }; return }
+        if tchN > 0 && t - tchLast > 2 { tchN = 0; tchPuff = 0 }
+        do {
+            let tg: Double = tchPuff > 0 && tchN >= 3 ? tchPuff : 0, k: Double = 1 - exp(-dt / (tg > 0 ? 0.1 : 0.3))
+            tchPuffE += (tg - tchPuffE) * k
+            if abs(tchPuffE) < 1e-4 { tchPuffE = 0 }
+        }
+        if !tchQ.isEmpty {
+            let gr = hitGrab()
+            var i = 0
+            while i < tchQ.count {
+                let q = tchQ[i]
+                if t < q.at { i += 1; continue }
+                if q.w && gr { if t > q.at + 1 { tchQ.remove(at: i) } else { i += 1 }; continue }
+                tchQ.remove(at: i)
+                if q.op == "fx" { tchFxRun(q.k) }
+                else if q.op == "pop" { onEvent?(.sfx(kind: "release", gain: 0.8, rate: 1.1)) }
+                else { voiceLast = -9; if tchHop() { voice("happy", 0.8) } }
+            }
+        }
+        if tchLean > 0 && t >= tchLean && !clusters.isEmpty {   // after the hop it lands leaning toward your finger
+            tchLean = -9; leanT = t; leanA = atan2(tchFy - clusters[gi].yc, tchFx - clusters[gi].xc); leanS = 1
+        }
+        if let w = tchWig {
+            let u = t - w.t0
+            if u >= w.T || hitGrab() { tchWig = nil; swayTo(0, 0, dt) }
+            else {
+                let env: Double = min(1, u / 0.08) * min(1, (w.T - u) / 0.15) * (reduceMotion ? 0.5 : 1)
+                swayTo(0.22 * sin(2 * .pi * 3.33 * u) * env, 0.114 * R * sin(2 * .pi * 3.33 * u + 0.8) * env, dt)
+            }
+        }
+    }
+    // P4 eyeBig (web eyeBigF)
+    fileprivate func eyeBigF() -> Double { params.eyeBig >= 0.5 ? max(1, params.eyeBigK) : 1 }
 }
