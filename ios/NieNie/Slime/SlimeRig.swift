@@ -244,7 +244,7 @@ final class SlimeRig {
     // v2.46 第 3 片 (web DR): habituation per thing, when its eyes go to what moved, 推東西
     private var drHab: [String: Int] = [:], drWideT: Double? = nil, drLookT = -9.0, drLX = 0.0, drLY = 0.0
     private var drCats = 0, drCatT = -99.0, drCatLast = ""
-    private var drPush: (k: Int, side: Double, route: Int)? = nil
+    private var drPush: (k: Int, side: Double, route: Int, v: Double)? = nil   // v2.68 P10: v how fast it pushes (R a second; its own push 0.2, the one after you put a thing down 0.35)
     func decoSwing(_ amp: Double) -> Double {
         let u = t - decoKick
         guard u >= 0, u < 6 else { return 0 }
@@ -473,6 +473,21 @@ final class SlimeRig {
     private var eyeModeT = -9.0
     // P10 heldBump: was the last finger on the body slow, and when (web HSL)
     private var hslS = false, hslT = -9.0
+    // MARK: v2.68 P6 liftPop / liftStick (web FLP): lifted off the sill, it sticks first (pinned bottom ring), the ring peels off one by one, then "pop"
+    private var flpOn = false, flpF: Finger? = nil, flpY0 = 0.0, flpP0 = 0.0, flpK = 1.0, flpN = 0, flpN0 = 0, flpAcc = 0.0, flpT0 = 0.0
+    private var flpBag: [Double] = [], flpS: UInt32 = 20261217, flpSaid = false, flpPeelT = -9.0, flpPopT = -9.0
+    private var flpAX: [Double] = [], flpAY: [Double] = []   // where each pinned point is held (NaN = not pinned)
+    // MARK: v2.68 P7 pinchPuff (web PCH)
+    private var pchA: Finger? = nil, pchB: Finger? = nil, pchD0 = 1.0, pchS = 0.0, pchH = 0.0, pchSMax = 0.0, pchPopT = -9.0, pchPopN = false, pchHq = 0
+    // MARK: v2.68 P8 peekaboo (web PK)
+    private var pkOn = false, pkF: Finger? = nil, pkAcc = 0.0, pkSide = 0.0, pkOX = 0.0, pkOY = 0.0, pkTX = 0.0, pkTY = 0.0
+    private var pkRFx = 0.0, pkRFy = 0.0, pkSw = -9.0, pkFt: [Double] = [], pkPopT = -99.0, pkHopAt = -1.0, pkRS: UInt32 = 1
+    // MARK: v2.68 P9 rubArc (web RA)
+    private var raG = 0.0, raSt = 0, raE1 = 0.0, raE2 = 0.0, raDone = false, raLastP = -99.0, raNapAt = -999.0, raKeep = false, raPeakT = -99.0
+    private var raTh: [Double] = [4, 8, 12], raS: UInt32 = 1
+    // MARK: v2.68 P10 catAsk (web CATQ)
+    private var catLast = -99.0, catPl: [Double] = [], catBag: [String] = [], catS: UInt32 = 20261218, catOn = false, catK = "", catP = -1, catRoute = -1
+    private var catHug = false, catHugT0 = 0.0, catHugDir = 0.0, catHugO = 0.0, catHugRoute = -1, catTouched = false, catDropped = false
     private var rgUntil = -9.0   // relGuard: the time until which the whole body's upward speed is capped (set at the release of a grab that was not a throw)
     /// Eyes: open (blinks, squints while held, shut a moment on a flinch, wide when wary), happy ∩ (purr, happy, hello, your rhythm back),
     /// squeeze > < (pulled to flee, tickled, the start of a run, a yank), sleep ∪.
@@ -591,7 +606,7 @@ final class SlimeRig {
             }
             return
         }
-        if f.gentleT > 1 && moodC > 0.35 && fingers.isEmpty && !slpOn { rubHappy(f.fx, f.fy) }   // v2.61 C1: !slpOn, let go still asleep (it only turned over); v2.63 C6 rubVary 0 as before (tall, a wag, the hop, happy)
+        if f.gentleT > 1 && moodC > 0.35 && fingers.isEmpty && !slpOn && pkPopT != t { rubHappy(f.fx, f.fy) }   // v2.68 P8: the peek's pop hops by itself   // v2.61 C1: !slpOn, let go still asleep (it only turned over); v2.63 C6 rubVary 0 as before (tall, a wag, the hop, happy)
     }
     private func flee(_ dx: Double, _ dy: Double, _ dist: Double) {
         guard dist > 0 else { return }
@@ -607,6 +622,8 @@ final class SlimeRig {
     private func rubHappy(_ fx: Double, _ fy: Double) {
         guard params.rubVary >= 0.5 else { happyT = t; wagT = t + 0.1; hop(); voice("happy"); return }
         var k = ""
+        let rs: Bool = params.rubArc >= 0.5 && raSt >= 2   // v2.68 P9: rubbed past 8 s, the let-go picks "spread" or "sigh" first
+        if rs, let j = rubvBag.firstIndex(where: { $0 == "spread" || $0 == "sigh" }) { k = rubvBag.remove(at: j) }
         var i = 0
         while i < 9 && k.isEmpty {
             i += 1
@@ -615,11 +632,11 @@ final class SlimeRig {
                 if rubvBag.first == rubvLast { rubvBag.append(rubvBag.removeFirst()) }
             }
             let c = rubvBag.removeFirst()
-            if c == "hop" && t - rubvHopT < Self.rubvHop { continue }
+            if c == "hop" && (t - rubvHopT < Self.rubvHop || (rs && raDone)) { continue }
             k = c
         }
         rubvLast = k
-        if k == "hop" { rubvHopT = t; happyT = t; wagT = t + 0.1; hop(); voice("happy"); return }
+        if k == "hop" { rubvHopT = t; happyT = t; wagT = t + 0.1; if rs { hop(0.4) } else { hop() }; voice("happy"); return }
         happyT = t - 2
         if k == "spread" {   // melting 2 s more: the comfortable pose once more (5% wider, 6% lower), in over 0.3 s, out over 0.5 s after 2 s
             rubvSpT = t; voice("mmm", 0.5)
@@ -768,6 +785,7 @@ final class SlimeRig {
         let pt: Double = gentleNow && moodC > 0.2 ? min(1, (moodC - 0.2) / 0.5) : 0
         let pt2: Double = soo ? 0 : (petOn ? max(pt, min(1, (petG - 1) / 0.5)) : pt)   // v2.61 C3: slow strokes purr too; v2.63 D6: soothing, none
         purr += (pt2 - purr) * (1 - exp(-dt * (1 + 0.4 * exLevel()) / 0.3))   // v2.32: excited, the purr comes sooner
+        raStep(dt)   // v2.68 P9
         if escOn {
             let p = min(1, (t - escT0) / escT), e = 1 - pow(1 - p, 3)
             let nx = escSX + (escDX - escSX) * e, ny = escSY + (escDY - escSY) * e
@@ -1336,6 +1354,7 @@ final class SlimeRig {
         dragOX = 0; dragOY = 0; dragVX = 0; dragVY = 0; dragBX = 0; dragBY = 0; dragGX = 0; dragGY = 0; dragSlipT = 0; lureOn = false; lureSn = -1; askOn = false
         e4On = false; e4Wait = -1   // v2.22
         leanT = -9; leanO = 0; nuzT0 = -1; nuzO = 0; nuzSaid = false; tkTimes = []; tkT = 0; gigNext = 0; camRSt = 0; camRUntil = -9
+        raReset(); pkReset(); catReset(); flpReset(); pchReset()   // v2.68 (the ones that seed from brain.seed come here, after it is set)
         rubvBag = []; rubvLast = ""; rubvHopT = -99; rubvSpT = -9   // v2.63 C6: the clock set back, the last hop and the melting must not sit in the future
         tbAt = -9; tbRel = -9; tbFire = -9; tbUntil = -9; sblAcc = 0; sblT0 = -9; sblS = brain.seed ^ 0x27d4_eb2f; sblGap = SBLK.lo + (SBLK.hi - SBLK.lo) * sblRnd()   // v2.64 D8（網頁 setup：Object.assign(TB,…)、Object.assign(SBL,…)）：排好的頂回來、慢眨跟著重建清掉；慢眨自己那串亂數從大腦的種子接，rng 不多抽
         ltCur = nil; ltReactQ = nil; ltHabT = [:]; ltS = brain.seed ^ 0x5bd1_e995   // v2.64 C5（網頁 setup：Object.assign(LT,…)）：排好的反應、看過的對象跟著重建清掉；自己那串亂數從大腦的種子接（brainReset 不動種子，所以放在 brain.reset 前後都一樣）
@@ -1561,7 +1580,7 @@ final class SlimeRig {
     /// Not while crossed, stuck to an edge, with fixed tentacles or a second lump.
     private func remeshCheck(_ dt: Double) {
         let mat = effParams
-        guard mat.remesh >= 0.5, mat.endless >= 0.5, tent.isEmpty, !b2On, !clingOn, !EDG.isEmpty, H0X.count == N, EDL.count * 2 == EDG.count else { return }
+        guard mat.remesh >= 0.5, mat.endless >= 0.5, tent.isEmpty, !b2On, !clingOn, !flpOn, !EDG.isEmpty, H0X.count == N, EDL.count * 2 == EDG.count else { return }
         remChk += dt
         guard remChk >= 0.1, t - remLast >= 0.2 else { return }
         remChk = 0
@@ -2500,6 +2519,7 @@ final class SlimeRig {
                     var p = props[pk]
                     let c = cos(p.a), s = sin(p.a), dx = x - p.x, dy = y - p.y
                     p.held = id; p.hlx = c * dx + s * dy; p.hly = -s * dx + c * dy; p.lastHit = t; p.fade = 0; p.alpha = 1
+                    p.gx0 = p.x; p.gy0 = p.y; p.gSet = true; p.placeT = nil; p.stT = nil   // v2.68 P10: where it was when you took hold
                     props[pk] = p
                 }
                 fingers[id] = f
@@ -2905,6 +2925,7 @@ final class SlimeRig {
         if !lv(params.lifeHeld) || f.mode == .grab || (f.hitT > -9 && !f.lure) { lastTouch = t }
         if f.mode == .grab { dragRelease(glide: !quiet) }
         if f.mode == .grab && !quiet { impRelease(f) }
+        if f.mode == .grab && !quiet { pkRelease(f) }   // v2.68 P8
         if f.mode == .grab && !quiet { moodRelease(f) }
         if f.mode == .grab && !quiet && f.scared && params.holdScared >= 0.5 && params.emo >= 0.5 && !escOn { flee(-pullDX, -pullDY, W * 0.22 * params.flee) }   // v2.63 D3: held open while scared, it protested; let go, it walks off the other way (as far as the old slip)
         if f.mode == .grab && !quiet && params.life2 >= 0.5 { lifeRelease(f) }
@@ -3257,6 +3278,7 @@ final class SlimeRig {
                 }
             }
         }
+        pchStep(dt)   // v2.68 P7
         // 提案第 24 條 兩指捏: two grabbing fingers closing to 60% of their starting distance fire a squish, then every further 15%
         if mat.pinchSquish >= 0.5 {
             let gs = fingers.filter { $0.value.mode == .grab }.sorted { $0.value.tDown < $1.value.tDown }
@@ -3421,6 +3443,10 @@ final class SlimeRig {
                     for sd in [-1.0, 1.0] { podE.append((cos(aw + sd * 0.5), sin(aw + sd * 0.5), am, 0.22, sd * 0.5 * sin(t * 7 + sd))) }
                 }
             }
+            if mat.pinchPuff >= 0.5 && !clusters.isEmpty {   // v2.68 P7 "pu-chu": a round bump on the top of the head (world up)
+                let e = pchEnv()
+                if e > 0 { let a = -Double.pi / 2 - atan2(clusters[gi].sn, clusters[gi].cs); podE.append((ca: cos(a), sa: sin(a), amp: R * Self.pchBump * e * (reduceMotion ? 0.5 : 1), sig: Self.pchSig, bend: 0)) }
+            }
             // area: along the reference boundary, the area the pods add (∮ r·Δr + Δr²/2 dθ), taken back all round with the
             // same (r/Rb)² weight (only subtracting each pod's mean left the area 3% to 5% high)
             twinPods()   // v2.62 the merge's lumps and ripples
@@ -3544,6 +3570,7 @@ final class SlimeRig {
         if n > 0 {   // v2.68 P1: a frame shorter than one substep (sub240) takes none of these (web: if SUBN>0)
         if sillOn && sillG != nil && !props.isEmpty { decoBody(sdt * Double(n)) } else { dbOK = false }   // v2.64 擺飾變真 v2.45: once a frame (a walk's shift is added once a frame)
         drStep(sdt * Double(n))   // v2.64 擺飾變真 v2.46: 推東西
+        catAskStep(sdt * Double(n))   // v2.68 P10
         }
         if mat.sndWall >= 0.5 { wallStep(dt) }   // v2.64 B9 撞側牆出聲（網頁同一個位置；sndWall 0 不呼叫）
         rateStep(dt)   // v2.54 快扯變硬
@@ -3553,9 +3580,11 @@ final class SlimeRig {
         shkStep(dt)   // v2.31 搖晃沉澱
         tentBump()
         if clingOn { for i in 0..<N { clingPin(i) } }   // v2.36: again after the tentacle bumps (else they push it ~2.6 pt off the wall)
+        if flpOn { for i in 0..<N { flpPin(i) } }   // v2.68 P6
         pullStillStep(dt)   // v2.61
         plasticity(dt)
         twitch(L)
+        pkStep(dt)   // v2.68 P8: the peek's face offset first
         eyeStep(dt)   // v2.23
     }
 
@@ -3652,6 +3681,10 @@ final class SlimeRig {
             let u = t - rubvSpT
             let e: Double = u < 0 ? 0 : (u < 0.3 ? u / 0.3 : (u < Self.rubvSpread ? 1 : max(0, 1 - (u - Self.rubvSpread) / 0.5)))
             posX *= 1 + 0.05 * e; posY *= 1 - 0.06 * e
+        }
+        if raE1 > 0 || raE2 > 0 {   // v2.68 P9 rubArc: the first stage wider and lower, the second more (width times height about 1: not fighting the area pressure; into psm, clay does not remember it)
+            let a = raE1 * raE1 * (3 - 2 * raE1), b = raE2 * raE2 * (3 - 2 * raE2)
+            posX *= 1 + RaK.w1 * a + RaK.w2 * b; posY *= 1 - RaK.h1 * a - RaK.h2 * b
         }
         if tchPuffE > 0 { posY *= 1 + tchPuffE; posX /= 1 + 0.5 * tchPuffE }   // v2.68 P3 (web substep): holding it in, a little taller
         if let pe = poseEval() { posX *= pe.0; posY *= pe.1 }   // v2.68 P3: posePulse's proportions (the chain's endings; P8, P9 use it too)
@@ -3779,6 +3812,14 @@ final class SlimeRig {
             let k = jigK()
             if k != 1 {
                 let D = jigD(k, jigH - atan2(clusters[gi].sn, clusters[gi].cs))
+                let n00 = m00 * D.0 + m01 * D.1, n01 = m00 * D.1 + m01 * D.2, n10 = m10 * D.0 + m11 * D.1, n11 = m10 * D.1 + m11 * D.2
+                m00 = n00; m01 = n01; m10 = n10; m11 = n11
+            }
+        }
+        if mat.pinchPuff >= 0.5 && (pchS > 0 || (t >= pchPopT && t - pchPopT < 0.2)) {   // v2.68 P7 (web substep): narrower along the line of the two fingers, higher across (area kept, the jig's matrix); into psm, memory takes it off
+            let k = pchK()
+            if k != 1 {
+                let D = jigD(k, pchH - atan2(clusters[gi].sn, clusters[gi].cs))
                 let n00 = m00 * D.0 + m01 * D.1, n01 = m00 * D.1 + m01 * D.2, n10 = m10 * D.0 + m11 * D.1, n11 = m10 * D.1 + m11 * D.2
                 m00 = n00; m01 = n01; m10 = n10; m11 = n11
             }
@@ -3942,6 +3983,7 @@ final class SlimeRig {
             if introOn && Y[i] > introFloor { Y[i] = introFloor; PX[i] += (X[i] - PX[i]) * 0.45 }   // intro floor: it really lands, squashes, wobbles
             if flatOn && Y[i] > flatFloor { Y[i] = flatFloor; PY[i] = Y[i] }   // the invisible table: no sinking, no bounce, free to slide
             if clingOn { clingPin(i) }   // v2.36 黏牆: the suckers are last, no collision pushes them off
+            if flpOn { flpPin(i) }   // v2.68 P6: the pinned ring on the mat is last
             if soft {   // v2.29: left, right and top are soft, only the floor is hard; softer while a finger holds it, pushed back quickly once let go
                 let wk = grabbing ? 0.04 : 0.25
                 if Y[i] < padT { Y[i] += (padT - Y[i]) * wk }
@@ -4704,6 +4746,7 @@ final class SlimeRig {
             else { clingEnd(); routeStart(rtFromWall() + rtBackIn()) }   // 8-15 s on the wall, then it climbs down and comes home
         }
         clingStep(dt)
+        flpStep(dt)   // v2.68 P6
         // home: not while grabbed; in the air it follows the body; on the ground y follows and, inside the bowl, x eases back to the middle
         if !sillGrab {
             if sillAir { homeX = gcx; homeY = gcy }
@@ -7556,7 +7599,7 @@ final class SlimeRig {
             tkT = max(0, tkT - dt)
         }
         // nuzzling: swaying side to side 0.05R, 0.6 a second; the first time "mmm~"
-        if sp < 0.3 && g.stretch < 0.4 && !tickling && !(sooOn && bondOn) {   // v2.63 D6: being soothed it does not nuzzle or hum; after the sigh
+        if sp < 0.3 && g.stretch < 0.4 && !tickling && !pkOn && !(sooOn && bondOn) {   // v2.63 D6: being soothed it does not nuzzle or hum; after the sigh
             if nuzT0 < 0 { nuzT0 = t; nuzO = 0 }
             let u = t - nuzT0 - 0.8
             if u > 0 {
@@ -7648,7 +7691,7 @@ final class SlimeRig {
         // above the fingertip is in sight); over 0.2R below the fingertip (under the finger, taken as coming from the lower right) to the nearer side of the finger
         do {
             var tx = 0.0, ty = 0.0, dk = 0.0
-            if params.dodge > 0 {
+            if params.dodge > 0 && !pkOn {
                 for f in fingers.values where f.mode == .grab || f.mode == .push || f.mode == .stroke {
                     let vx: Double = cx - f.rawX, vy: Double = cy - f.rawY, d: Double = max(1e-6, hypot(vx, vy)), kk: Double = smooth01(1 - d / (R * 0.85))
                     if kk <= dk { continue }
@@ -7684,7 +7727,7 @@ final class SlimeRig {
         if brain.pre == .sleep && brOn { open = min(open, 0.45) }   // v2.63 大腦 (web v2.42 前兆): about to sleep, the eyes half shut
         let moodLow: Bool = brainM < -0.35   // v2.63 心情: in a bad mood, wide
         let drWide: Bool = drOn && drRecent(drWideT, 0.8)   // v2.64 擺飾變真: a fall while you hold it: only the eyes go wide
-        if impWary > 0.5 || moodScare > 0.3 || (t - slpWakeT < 0.8 && !slpSlow) || moodLow || drWide { wide = 1.18 }   // v2.61 C1: woken slowly, not wide
+        if pkOn || impWary > 0.5 || moodScare > 0.3 || (t - slpWakeT < 0.8 && !slpSlow) || moodLow || drWide { wide = 1.18 }   // v2.61 C1: woken slowly, not wide
         do { let u = t - eyePulse; if u >= 0 && u < 0.15 { wide *= 1 + 0.15 * sin(.pi * u / 0.15) } }
         if sbb != nil { open = min(open, SBLK.lid) }   // v2.64 D8 慢眨時半睜
         if sgEye != nil && params.signature >= 0.5, let sl = sgLid() { open = min(open, sl) }   // v2.64 C8：蜜蜜伸懶腰時半閉（要睡了那個 0.45）、湯圓打瞌睡慢慢閉上（睡著那條線）
@@ -7720,7 +7763,7 @@ final class SlimeRig {
     private func eyePoseStep(_ dt: Double) {
         guard effParams.noFlip > 0, !eyeL.isEmpty, !eyeR.isEmpty, !clusters.isEmpty, bnd.count >= 3 else { eyePose = nil; return }
         let l = eyeAt(eyeL), r = eyeAt(eyeR), S0 = R * params.eyeSize, S = S0 * eyeBigF(), ga: Double = params.gazeAmp * (1 - 0.8 * eyeDK)   // v2.68 P4: the eye itself is bigger (S), where it looks keeps the old amount (S0)
-        let ox: Double = (eyeGX * ga + eyeDX) * S0, oy: Double = (eyeGY * ga * 0.75 + eyeDY) * S0
+        let ox: Double = (eyeGX * ga + eyeDX) * S0 + pkOX * R, oy: Double = (eyeGY * ga * 0.75 + eyeDY) * S0 + pkOY * R   // v2.68 P8: the face peeking out beside the finger
         let P = boundaryPoints()
         let M: Double = S * 0.118 * (params.skin >= 0.5 ? 0.68 : 1) + R * 0.02   // one eye's height (the jelly skin draws the eyes at 0.68)
         let g0 = atan2(clusters[gi].sn, clusters[gi].cs)
@@ -7900,12 +7943,14 @@ final class SlimeRig {
         if purr > 0.3 { napCum += dt }
         for f in fingers.values where f.mode == .grab || t - f.hitT < 0.05 { napX = f.rawX; napY = f.rawY }   // the web's f.x, f.y (the real finger in the world, as softTouch)
         napOn = false
-        guard params.nap >= 0.5, iv3(params.sleep), !slpOn, fingers.isEmpty, napCum >= params.napPurr else { return }
-        let u: Double = t - lastTouch
-        if u < 0 || u >= params.napWait + NapSet.grace { return }   // let go too long ago (no nap this time): as usual
+        let ra: Bool = params.rubArc >= 0.5   // v2.68 P9: the third stage (12 s of purring) is what makes it sleep at your hand, at most once in 120 s, 3 s after you let go
+        guard params.nap >= 0.5, iv3(params.sleep), !slpOn, fingers.isEmpty, ra ? (raDone && t - raNapAt > RaK.cool) : napCum >= params.napPurr else { return }
+        let nw: Double = ra ? RaK.wait : params.napWait, u: Double = t - lastTouch
+        if u < 0 || u >= nw + NapSet.grace { return }   // let go too long ago (no nap this time): as usual
         napOn = true
-        if u >= params.napWait && napReady() {
+        if u >= nw && napReady() {
             napOn = false; napCum = 0; napN += 1
+            if ra { raNapAt = t; raDone = false; raKeep = true }
             if brOn { brain.naps += 1; brain.pre = nil; brain.why = "揉夠了，在你手邊睡著" }
             slpOn = true; lifeSt = .sleep; attOn = false; askOn = false; cutSniffs()
         }
@@ -8606,6 +8651,8 @@ extension SlimeRig {
         let k = f.propK
         guard props.indices.contains(k) else { return }
         var p = props[k]
+        if params.catAsk >= 0.5 && p.gSet && hypot(p.x - p.gx0, p.y - p.gy0) > R * 0.3 { p.placeT = t; p.stT = nil; catPl.append(t); while catPl.count > 4 { catPl.removeFirst() } }   // v2.68 P10 (web catPlace): put down more than 0.3R from where it was
+        p.gSet = false
         p.held = nil; p.lastHit = t; p.fingT = t
         if t - f.tDown < 0.25 && hypot(f.rawX - f.ax, f.rawY - f.ay) < R * 0.12 { p.va += (f.ax < p.x ? 1 : -1) * p.tap; propKnock(&p, 0.22) }
         props[k] = p
@@ -8835,7 +8882,8 @@ extension SlimeRig {
             if p.y > g.fl + R * 0.9 && !p.fell { p.fell = true; propKnock(&p, 0.55, far: true); drCrash(&p, 0.45) }   // 掉到窗台下面：看不到了，聽得到一聲
             if p.y > g.fl + R * 2.5 || p.x > W + R * 2 || p.x < -R * 2 {
                 if !p.fell { propKnock(&p, 0.45, far: true); drCrash(&p, 0.45) }
-                p.gone = true; p.upT = t + 20; p.alpha = 0; p.backAt = t + 20; p.vx = 0; p.vy = 0; p.va = 0; p.fade = 0; p.held = nil
+                let bk: Double = params.catAsk >= 0.5 && drRecent(p.catT, 4) ? 3 : 20   // v2.68 P10: the one it pushed off comes back in 3 s (the others about 20 s)
+                p.gone = true; p.upT = t + bk; p.alpha = 0; p.backAt = t + bk; p.vx = 0; p.vy = 0; p.va = 0; p.fade = 0; p.held = nil
             }
             props[k] = p
         }
@@ -8945,7 +8993,7 @@ extension SlimeRig {
         brain.q = max(0, brain.q - 0.5)
         let look: (Double) -> RouteStep = { T in .fn({ [weak self] in guard let self else { return }; self.eyeUser = self.t + T }) }
         routeStart([.walk(surf: "floor", to: tx), look(1.6), .wait(T: 0.9),
-                    .fn({ [weak self] in guard let self else { return }; self.drPush = (k: k, side: side, route: self.sillRoute?.id ?? -1) }),
+                    .fn({ [weak self] in guard let self else { return }; self.drPush = (k: k, side: side, route: self.sillRoute?.id ?? -1, v: 0.2) }),
                     .sniff(a: a, L: 1.1, T: 2.2), look(1.2), .sniff(a: a, L: 1.3, T: 2.4),
                     .fn({ [weak self] in guard let self else { return }; self.drPush = nil; self.eyeUser = self.t + 1.2 })])
     }
@@ -8957,7 +9005,7 @@ extension SlimeRig {
         let p = props[k]
         if !drOn || sillRoute?.id != U.route || p.gone || p.held != nil || p.fell { drPush = nil; return }
         guard let s = sniffs.last, !(s.cut > 0), sniffEnv(s) >= 0.6 else { return }
-        props[k].vx = U.side * R * 0.2; props[k].lastHit = t; props[k].catT = t; props[k].selfT = t
+        props[k].vx = U.side * R * U.v; props[k].lastHit = t; props[k].catT = t; props[k].selfT = t
     }
 }
 
@@ -9322,6 +9370,366 @@ extension SlimeRig {
             else {
                 let env: Double = min(1, u / 0.08) * min(1, (w.T - u) / 0.15) * (reduceMotion ? 0.5 : 1)
                 swayTo(0.22 * sin(2 * .pi * 3.33 * u) * env, 0.114 * R * sin(2 * .pi * 3.33 * u + 0.8) * env, dt)
+            }
+        }
+    }
+
+    // MARK: P6 liftPop / liftStick (web FLPK, flpStep, flpPop, flpPin)
+    fileprivate enum FlpK { static let trig = 0.15, ang = 50.0 * Double.pi / 180, win = 1.5, pin = 0.08, maxN = 16, lo = 0.45, hi = 0.75, sticky = 1.4, hold = 1.5, far = 2.0, pop = 0.12, popSticky = 1.3, peel = 0.07 }
+    fileprivate func flpRnd() -> Double { flpS = flpS &* 1664525 &+ 1013904223; return Double(flpS) / 4294967296 }
+    fileprivate func flpReset() {
+        flpOn = false; flpF = nil; flpN = 0; flpN0 = 0; flpBag = []; flpS = 20261217; flpSaid = false; flpPeelT = -9; flpPopT = -9
+        for i in flpAX.indices { flpAX[i] = .nan; flpAY[i] = .nan }
+    }
+    fileprivate func flpFree(_ i: Int) { if i < flpAX.count && !flpAX[i].isNaN { flpAX[i] = .nan; flpAY[i] = .nan; flpN -= 1 } }
+    /// every substep, after all the collisions (the same place as clingPin): a pinned point stays on the mat, no speed left
+    fileprivate func flpPin(_ i: Int) {
+        guard i < flpAX.count else { return }
+        let a = flpAX[i]
+        if !a.isNaN { X[i] = a; Y[i] = flpAY[i]; PX[i] = a; PY[i] = Y[i] }
+    }
+    fileprivate func flpEnd() {
+        flpOn = false; flpN = 0; flpF = nil
+        for i in flpAX.indices { flpAX[i] = .nan; flpAY[i] = .nan }
+    }
+    fileprivate func flpBase() -> Bool {
+        sillOn && sillG != nil && sillPlane == .room && !sillInBowl && !sillAir && sillHop == nil && sillRoute == nil && !sillLift && !sillTanV && !clingOn && !escOn && !introOn && !fingers.values.contains(where: { $0.flatOn })
+    }
+    fileprivate func flpFinger() -> Finger? {
+        var f: Finger? = nil
+        var n = 0
+        for q in fingers.values where q.mode == .grab { n += 1; f = q }
+        return n == 1 ? f : nil
+    }
+    fileprivate func flpRise(_ f: Finger) -> (r: Double, ok: Bool) {
+        let r = f.ay - f.y, a = atan2(abs(f.x - f.ax), max(1e-6, r))
+        return (r, r >= 0 && a <= FlpK.ang)
+    }
+    /// the pop: squash along the lift, the sound, the haptic (liftPop 0: only a quiet let-go)
+    fileprivate func flpPop(_ f: Finger, _ sticky: Bool) {
+        guard params.liftPop >= 0.5, !clusters.isEmpty else { return }
+        let h = atan2(f.y - clusters[gi].yc, f.x - clusters[gi].xc)
+        flpPopT = t
+        jigKick(FlpK.pop * (sticky ? FlpK.popSticky : 1), h, "lift")
+        onEvent?(.fx(kind: "unstick", gain: 0.9, delay: 0)); onEvent?(.sfx(kind: "release", gain: 0.6, rate: 1))
+        eyeSqU = t; happyT = t; eyeUser = t + 1.2
+        onEvent?(.hap(intensity: 0.6, sharpness: 0.3))
+        if params.imp >= 0.5 && impTrust >= 0.5 { leanT = t; leanA = h; leanS = 1 }
+    }
+    fileprivate func flpStep(_ dt: Double) {
+        if !(params.liftPop >= 0.5 || params.liftStick >= 0.5) { if flpOn { flpEnd() }; return }
+        if flpT0 > t { flpT0 = t }; if flpPeelT > t { flpPeelT = -9 }; if flpPopT > t { flpPopT = -9 }
+        let f = flpFinger()
+        if flpOn {
+            guard let ff = f, ff === flpF, flpBase(), flpAX.count == N else {   // let go, or something else took it: the pinned ring lets go quietly, it drops back on the mat
+                let lost: Bool = f == nil || f !== flpF
+                flpEnd()
+                if lost { onEvent?(.sfx(kind: "press", gain: 0.25, rate: 1)) }
+                return
+            }
+            let q = flpRise(ff)
+            if !q.ok || q.r < FlpK.trig * R * 0.4 { flpEnd(); onEvent?(.sfx(kind: "press", gain: 0.25, rate: 1)); return }   // 50 degrees off the vertical, or pressed back near where it landed
+            for i in 0..<N where GRAB[i] { flpFree(i) }   // what the finger holds is not pinned
+            let pull = flpY0 - ff.y
+            if pull > 0.3 * flpP0 && flpN > 0 { eyeSqU = max(eyeSqU, t + 0.3) }   // holding on: > <
+            var pop: Bool = t - flpT0 >= FlpK.hold || pull >= FlpK.far * R || flpN <= 0
+            if !pop && pull > flpP0 {
+                flpPeelT = t
+                if !flpSaid { flpSaid = true; if flpK > 1 && params.liftPop >= 0.5 { voice("protest", 0.4) } }
+                flpAcc += dt
+                let step = FlpK.peel / (1 + 1.5 * (pull - flpP0) / R)   // just past the threshold 0.1 s a point, 1R further about 0.04 s
+                while flpAcc >= step && flpN > 0 {
+                    flpAcc -= step
+                    var far = -1, fd = -1.0
+                    for i in 0..<N { if flpAX[i].isNaN { continue }; let d = hypot(X[i] - ff.x, Y[i] - ff.y); if d > fd { fd = d; far = i } }
+                    if far < 0 { break }
+                    flpFree(far)
+                    if params.liftPop >= 0.5 { onEvent?(.hap(intensity: 0.12, sharpness: 0.4)) }
+                }
+                if flpN <= max(2, Int(ceil(Double(flpN0) * 0.25))) { pop = true }
+            }
+            if pop { let sticky = flpK > 1; flpEnd(); flpPop(ff, sticky) }
+            return
+        }
+        guard let ff = f, !ff.flpD, flpBase() else { return }
+        if sillC > 0 { ff.flpS = true }   // this grab, the bottom has touched the sill
+        let q = flpRise(ff)
+        if !(ff.r0y < 0 && q.ok && q.r >= FlpK.trig * R && t - ff.tDown <= FlpK.win) { return }
+        if params.liftStick >= 0.5 && sillC > 0, let g = sillG {   // stick: the ring touching the sill is pinned where it is
+            var cand: [Int] = []
+            for i in bnd where !GRAB[i] && g.fl - Y[i] < R * FlpK.pin { cand.append(i) }
+            if cand.count >= 3 {
+                cand.sort { Y[$0] > Y[$1] }
+                if cand.count > FlpK.maxN { cand.removeLast(cand.count - FlpK.maxN) }
+                if flpBag.isEmpty {
+                    flpBag = [1, 1, 1, FlpK.sticky]
+                    var i = 3
+                    while i > 0 { let j = min(i, Int(flpRnd() * Double(i + 1))); flpBag.swapAt(i, j); i -= 1 }
+                }
+                let k: Double = flpBag.removeLast()
+                let fam: Double = params.imp >= 0.5 ? (impTrust >= 0.5 ? 0.8 : (impTrust < 0.25 ? 1.2 : 1)) : 1
+                if flpAX.count != N { flpAX = [Double](repeating: .nan, count: N); flpAY = [Double](repeating: .nan, count: N) }
+                else { for i in 0..<N { flpAX[i] = .nan; flpAY[i] = .nan } }
+                for i in cand { flpAX[i] = X[i]; flpAY[i] = g.fl }
+                flpOn = true; flpF = ff; flpY0 = ff.y; flpK = k
+                flpP0 = R * (FlpK.lo + (FlpK.hi - FlpK.lo) * flpRnd()) * k * fam
+                flpN = cand.count; flpN0 = cand.count; flpAcc = 0; flpT0 = t; flpSaid = false
+                ff.flpD = true
+                return
+            }
+        }
+        if params.liftPop >= 0.5 && ff.flpS {   // no stick (or none pinned): the bottom leaves the sill for two frames in a row, the same pop
+            if sillC > 0 { ff.flpZ = 0 } else { ff.flpZ += 1; if ff.flpZ >= 2 { ff.flpD = true; flpPop(ff, false) } }
+        }
+    }
+
+    // MARK: P7 pinchPuff (web PCH, PCHK, pchK, pchEnv, pchStep)
+    fileprivate static let pchK0 = 0.18, pchPop = 0.06, pchPopAt = 0.45, pchBump = 0.3, pchSig = 0.3
+    fileprivate func pchReset() { pchA = nil; pchB = nil; pchD0 = 1; pchS = 0; pchH = 0; pchSMax = 0; pchPopT = -9; pchPopN = false; pchHq = 0 }
+    /// this substep's squash along the two fingers' line (1 = nothing)
+    fileprivate func pchK() -> Double { 1 - Self.pchK0 * pchS - (t - pchPopT < 0.2 && t >= pchPopT ? Self.pchPop : 0) }
+    /// the "pu-chu" bump: 0.06 s growing, 0.12 s held, 0.22 s going back
+    fileprivate func pchEnv() -> Double {
+        let u = t - pchPopT
+        if u < 0 || u >= 0.4 { return 0 }
+        func q(_ x: Double) -> Double { x * x * (3 - 2 * x) }
+        return u < 0.06 ? q(u / 0.06) : (u < 0.18 ? 1 : 1 - q((u - 0.18) / 0.22))
+    }
+    fileprivate func pchStep(_ dt: Double) {
+        if !(params.pinchPuff >= 0.5) { if pchS != 0 || pchA != nil { pchReset() }; return }
+        let gs = fingers.values.filter { $0.mode == .grab }.sorted { $0.tDown < $1.tDown }
+        var tg = 0.0
+        if gs.count >= 2 {
+            let a = gs[0], b = gs[1], d = hypot(a.x - b.x, a.y - b.y)
+            if pchA !== a || pchB !== b { pchA = a; pchB = b; pchD0 = max(1, d); pchSMax = 0; pchPopN = false; pchHq = 0 }
+            let r = d / pchD0, x = max(0, min(1, (1 - r) / 0.6))
+            tg = x * x * (3 - 2 * x); pchH = atan2(b.y - a.y, b.x - a.x)
+            if tg > pchSMax { pchSMax = tg }
+            if r <= Self.pchPopAt && !pchPopN {   // squeezed to 45% of where it started: "pu-chu", a pop and a wet press
+                pchPopN = true; pchPopT = t
+                onEvent?(.sfx(kind: "release", gain: 0.75, rate: 1)); onEvent?(.sfx(kind: "press", gain: 0.8, rate: 1)); onEvent?(.hap(intensity: 0.7, sharpness: 0.4))
+            }
+            let hq = Int(floor(tg * 5))   // the harder the squeeze the stronger the taps
+            if hq > pchHq { pchHq = hq; onEvent?(.hap(intensity: 0.1 + 0.35 * tg, sharpness: 0.4)) } else if hq < pchHq { pchHq = hq }
+            if pchS > 0.5 || tg > 0.5 { eyeSqU = max(eyeSqU, t + 0.1) }
+        } else if pchA != nil {   // fewer than two: it springs open along the line of the squeeze turned 90 degrees
+            if pchSMax > 0.3 { jigKick(0.06 + 0.08 * pchSMax, pchH + Double.pi / 2, "pinch") }
+            pchA = nil; pchB = nil; pchSMax = 0; pchPopN = false; pchHq = 0
+        }
+        pchS += (tg - pchS) * (1 - exp(-dt / 0.04))
+        if pchS < 1e-4 && tg == 0 { pchS = 0 }
+    }
+
+    // MARK: P8 peekaboo (web PK, PKK, pkStep, pkMove, pkRelease)
+    fileprivate enum PkK { static let dist = 0.6, spd = 0.29, hold = 0.5, dx = 0.55, dy = 0.3, gigY = 0.45, chase = 0.3, tauIn = 0.04, tauOut = 0.1, tauPop = 0.04, pop1 = 2.2, combo = 3, win = 4.0, hh = 0.3, lift = 1.1 }
+    fileprivate func pkRnd() -> Double { pkRS = pkRS &* 1664525 &+ 1013904223; return Double(pkRS) / 4294967296 }
+    fileprivate func pkReset() {
+        pkOn = false; pkF = nil; pkAcc = 0; pkSide = 0; pkOX = 0; pkOY = 0; pkTX = 0; pkTY = 0; pkRFx = 0; pkRFy = 0; pkSw = -9; pkFt = []; pkPopT = -99; pkHopAt = -1
+        pkRS = brain.seed ^ 0x1b87_3593
+    }
+    /// which side of the finger the face goes: the thicker one of the two candidates (centre ±0.55R, up 0.3R), the nearer to the finger on a tie by pkRnd
+    fileprivate func pkPick(_ cx: Double, _ cy: Double, _ fx: Double, _ fy: Double) -> Double {
+        let P = boundaryPoints()
+        guard P.count >= 3 else { return pkRnd() < 0.5 ? -1 : 1 }
+        var sc: [Double] = []
+        for s in [-1.0, 1.0] {
+            let x = cx + s * PkK.dx * R, y = cy - PkK.dy * R
+            sc.append(min(sdRing(P, x, y), R * 0.6) / R + 0.5 * hypot(x - fx, y - fy) / R)
+        }
+        return abs(sc[0] - sc[1]) < 0.04 ? (pkRnd() < 0.5 ? -1 : 1) : (sc[0] > sc[1] ? -1 : 1)
+    }
+    fileprivate func pkSet(_ s: Double) { pkSide = s; pkTX = s * PkK.dx; pkTY = s != 0 ? -PkK.dy : -PkK.gigY }
+    fileprivate func pkMove(_ dt: Double) {
+        let k = 1 - exp(-dt / (pkOn ? PkK.tauIn : (t - pkPopT < 0.5 ? PkK.tauPop : PkK.tauOut)))
+        let tx = pkOn ? pkTX : 0, ty = pkOn ? pkTY : 0
+        pkOX += (tx - pkOX) * k; pkOY += (ty - pkOY) * k
+        if !pkOn && abs(pkOX) + abs(pkOY) < 0.002 { pkOX = 0; pkOY = 0 }
+    }
+    /// Every frame, before eyeStep: a finger held on the face (within 0.6R of the middle of the eyes, slower than about 0.5 cm a second) for 0.5 s: the face slides out beside it and peeks;
+    /// the finger chases it (0.3R toward the face's new place): it goes to the other side with a small "hm?"; three chases in 4 s: it giggles
+    fileprivate func pkStep(_ dt: Double) {
+        if pkHopAt > 0 && t >= pkHopAt {
+            if slpOn || t > pkHopAt + 0.4 { pkHopAt = -1 } else if hop(PkK.hh, 0, 0.04, 0.12) { pkHopAt = -1 }   // blocked (still in the air, on a route): tried again every frame for 0.4 s
+        }
+        var g: Finger? = nil
+        if params.peekaboo >= 0.5 && params.eyes >= 0.5 && !eyeL.isEmpty && !eyeR.isEmpty && !slpOn && !clusters.isEmpty {
+            if pkOn, let q = pkF, fingers.values.contains(where: { $0 === q && $0.mode == .grab }) { g = q }
+            else { g = fingers.values.filter { $0.mode == .grab }.sorted { $0.tDown < $1.tDown }.first }
+        }
+        guard let gf = g, purr < 0.3, !escOn, !tickOn, gf.stretch < (pkOn ? 1.2 : 0.4), t - gf.tDown <= PkK.pop1, !(pkOn && gf !== pkF) else {
+            pkOn = false; pkAcc = 0; pkMove(dt); return
+        }
+        let l = eyeAt(eyeL), r = eyeAt(eyeR), cx = (l.x + r.x) / 2, cy = (l.y + r.y) / 2, d = hypot(gf.x - cx, gf.y - cy)
+        if !pkOn {
+            if d < PkK.dist * R && hypot(gf.vxS, gf.vyS) < PkK.spd * R && gf.stretch < 0.3 { pkAcc += dt } else { pkAcc = max(0, pkAcc - 2 * dt) }
+            if pkAcc >= PkK.hold { pkOn = true; pkF = gf; pkAcc = 0; pkFt = []; pkRFx = gf.x; pkRFy = gf.y; pkSw = t; pkSet(pkPick(cx, cy, gf.x, gf.y)) }
+        } else if d > 1.5 * R { pkOn = false }
+        else {
+            let fx = cx + pkTX * R, fy = cy + pkTY * R, ux = fx - gf.x, uy = fy - gf.y, ul = hypot(ux, uy) > 1e-6 ? hypot(ux, uy) : 1e-6
+            let pr = ((gf.x - pkRFx) * ux + (gf.y - pkRFy) * uy) / ul
+            if pr < -0.1 * R { pkRFx = gf.x; pkRFy = gf.y }
+            else if pr >= PkK.chase * R && t - pkSw > 0.2 {
+                pkRFx = gf.x; pkRFy = gf.y; pkSw = t
+                pkFt = pkFt.filter { t - $0 < PkK.win }; pkFt.append(t)
+                if pkFt.count >= PkK.combo {   // chased three times: it cannot help giggling, the face jumps to the top
+                    pkFt = []; pkSet(0); voiceLast = -9; voice("giggle", 0.8)
+                    shkAt = -9; shkT0 = t; shkAmp = 0.45
+                    eyeSqU = t + 0.5; happyT = t + 0.5
+                } else {
+                    pkSet(pkSide != 0 ? -pkSide : pkPick(cx, cy, gf.x, gf.y))
+                    onEvent?(.voice(kind: "ask", gain: 0.35, rate: 1.15 * params.voicePitch))
+                }
+            }
+        }
+        pkMove(dt)
+    }
+    /// let go: held 0.5 to 2.2 s on the face, not purring: "pop!", the face back in the middle, the eyes wide then ∩, a little taller, a small hop
+    fileprivate func pkRelease(_ f: Finger) {
+        guard params.peekaboo >= 0.5, pkOn, f === pkF else { return }
+        let hd = t - f.tDown
+        pkOn = false
+        if hd >= PkK.hold && hd <= PkK.pop1 && purr < 0.3 && !slpOn {
+            pkPopT = t; eyePulse = t; eyeUser = t + 1.2; happyT = t + 0.25
+            onEvent?(.voice(kind: "poke", gain: 0.7, rate: 1.15 * params.voicePitch)); onEvent?(.hap(intensity: 0.4, sharpness: 0.4))
+            pkHopAt = t + 0.1
+            posePulse(0.97, PkK.lift, 0.08, 0.1, 0.12, false)
+        }
+    }
+
+    // MARK: P9 rubArc (web RA, RAK, raStage, raStep)
+    fileprivate enum RaK {
+        static let t: [Double] = [4, 8, 12]
+        static let jit = 0.5, fade = 0.6, hold = 2.0, tau = 2.0, doneLo = 2.0, cool = 120.0, wait = 3.0, hap = 0.55, hapT = 3.0, w1 = 0.11, w2 = 0.10, h1 = 0.09, h2 = 0.08
+    }
+    fileprivate func raRnd() -> Double { raS = raS &* 1664525 &+ 1013904223; return Double(raS) / 4294967296 }
+    fileprivate func raReset() {
+        raG = 0; raSt = 0; raE1 = 0; raE2 = 0; raDone = false; raLastP = -99; raNapAt = -999; raKeep = false; raPeakT = -99
+        raS = brain.seed ^ 0x3c6e_f372
+        var th: [Double] = []
+        for v in RaK.t { th.append(v + RaK.jit * (2 * raRnd() - 1)) }
+        raTh = th
+    }
+    /// the purr's extra buzz at the third stage (read by the controller; 0.55, gone in 3 s)
+    var raHapLevel: Double { params.rubArc >= 0.5 && t >= raPeakT && t - raPeakT < RaK.hapT ? RaK.hap * min(1, (RaK.hapT - (t - raPeakT)) / 0.5) : 0 }
+    fileprivate func raStage(_ s: Int) {
+        if s == 1 { voice("mmm", 0.5) }
+        else if s == 2 { sblAcc = sblGap }   // the ready-made slow blink, from the next frame
+        else {
+            if lv(effParams.lifeBreath) && sighCyc < 0 { sighCyc = Int(floor(brPhase)) + 1 }
+            if !slpOn { onEvent?(.fx(kind: "sigh", gain: 0.5, delay: 0)) }
+            sblAcc = sblGap; raDone = true; raPeakT = t
+            onEvent?(.hap(intensity: RaK.hap, sharpness: 0.2))
+        }
+    }
+    /// every frame, right after the purr is worked out: 4, 8, 12 s of purring (each ±0.5) is stage 1, 2, 3
+    fileprivate func raStep(_ dt: Double) {
+        if !(params.rubArc >= 0.5) {
+            if raG != 0 || raSt != 0 || raE1 != 0 || raE2 != 0 || raKeep || raDone { raG = 0; raSt = 0; raE1 = 0; raE2 = 0; raDone = false; raKeep = false; raPeakT = -99 }
+            return
+        }
+        if purr > 0.3 { raG += dt; raLastP = t } else if t - raLastP > RaK.hold { raG *= exp(-dt / RaK.tau) }
+        if raKeep && !slpOn { raKeep = false; raG = 0; raSt = 0 }   // woke up: from the start
+        let k: Int = raG >= raTh[2] ? 3 : (raG >= raTh[1] ? 2 : (raG >= raTh[0] ? 1 : 0))
+        if k > raSt { let from = raSt + 1; for q in from...k { raSt = q; raStage(q) } } else if k < raSt && !raKeep { raSt = k }
+        if raDone && !raKeep && raG < RaK.doneLo { raDone = false }   // left too long without sleeping: that round is over
+        let act: Bool = (raKeep && slpOn) || purr > 0.3 || t - raLastP < RaK.hold || (raDone && t - lastTouch < RaK.wait + NapSet.grace + 0.5)
+        let s = dt / RaK.fade
+        let t1: Bool = act && (raSt >= 1 || raKeep), t2: Bool = act && (raSt >= 2 || raKeep)
+        raE1 = max(0, min(1, raE1 + (t1 ? s : -s))); raE2 = max(0, min(1, raE2 + (t2 ? s : -s)))
+    }
+
+    // MARK: P10 catAsk (web CATQ, catPlace, catGap, catAskOK, catAskGo, catAskStep)
+    fileprivate func catRnd() -> Double { catS = catS &* 1664525 &+ 1013904223; return Double(catS) / 4294967296 }
+    fileprivate func catReset() {
+        catLast = -99; catPl = []; catBag = []; catS = 20261218; catOn = false; catK = ""; catP = -1; catRoute = -1; catHug = false; catHugO = 0; catTouched = false; catDropped = false
+        for k in props.indices { props[k].placeT = nil; props[k].stT = nil; props[k].gSet = false }
+    }
+    fileprivate func catGap(_ p: Prop) -> Double {
+        var d = 1e9
+        for i in bnd { let q = hypot(X[i] - p.x, Y[i] - p.y); if q < d { d = q } }
+        return d - p.hw
+    }
+    fileprivate func catAskOK() -> Bool {
+        drOn && !slpOn && !napOn && fingers.isEmpty && !escOn && !introOn && !e4On && !gaitOn && !wanderMoving && brainSillFree() && sillPlane == .room && !sillInBowl && drPush == nil && !catOn && impWary < 0.4 && t - catLast > 10
+    }
+    /// you put a thing down next to it: look at the thing 0.8 s, look at you 1 s, then push it off the sill (3 in 4) or circle it with a pseudopod and lean in 2.5 s (1 in 4); the third put-down in 40 s: it just pushes
+    fileprivate func catAskGo(_ k: Int, _ gap: Double) {
+        guard props.indices.contains(k), let g = sillG, !clusters.isEmpty else { return }
+        let p = props[k], side: Double = p.x > clusters[gi].xc ? 1 : -1, a: Double = side > 0 ? 0.3 : Double.pi - 0.3
+        let third: Bool = catPl.filter { t - $0 < 40 }.count >= 3
+        var kind = "push"
+        if !third {
+            if catBag.isEmpty {
+                var b = ["push", "push", "push", "hug"]
+                var i = 3
+                while i > 0 { let j = min(i, Int(catRnd() * Double(i + 1))); b.swapAt(i, j); i -= 1 }
+                catBag = b
+            }
+            kind = catBag.removeLast()
+        }
+        catLast = t; catOn = true; catK = kind; catP = k; catTouched = false; catDropped = false
+        drCatT = t; drCatLast = p.im; props[k].placeT = nil
+        var st: [RouteStep] = []
+        if !third {
+            st.append(.fn({ [weak self] in guard let self, self.props.indices.contains(k) else { return }; self.drLookT = self.t + 0.8; self.drLX = self.props[k].x; self.drLY = min(self.props[k].y, g.fl) }))
+            st.append(.wait(T: 0.8))
+            st.append(.fn({ [weak self] in guard let self else { return }; self.eyeUser = self.t + 1 }))
+            st.append(.wait(T: 0.7))
+        }
+        if kind == "push" {
+            st.append(.fn({ [weak self] in guard let self else { return }; self.drPush = (k: k, side: side, route: self.sillRoute?.id ?? -1, v: 0.35) }))
+            st.append(.sniff(a: a, L: min(1.3, max(1.1, 1.05 + gap)), T: 6))
+            st.append(.fn({ [weak self] in guard let self else { return }; self.drPush = nil; self.catOn = false }))
+        } else {
+            st.append(.fn({ [weak self] in
+                guard let self, self.props.indices.contains(k) else { return }
+                let q = self.props[k]
+                self.catHug = true; self.catHugT0 = self.t; self.catHugDir = side; self.catHugO = 0; self.catHugRoute = self.sillRoute?.id ?? -1
+                _ = self.startSniff(atan2(q.y - self.clusters[self.gi].yc, q.x - self.clusters[self.gi].xc), min(1, gap + 0.35), 0.4, 2.0, 0.5)
+                self.happyT = self.t; self.voice("mmm", 0.5)
+            }))
+            st.append(.wait(T: 2.9))
+            st.append(.fn({ [weak self] in guard let self else { return }; self.catOn = false }))
+        }
+        routeStart(st)
+        catRoute = sillRoute?.id ?? -1
+    }
+    fileprivate func catAskStep(_ dt: Double) {
+        guard params.catAsk >= 0.5 else { if catOn || catHug || !catPl.isEmpty { catReset() }; return }
+        if catHug {
+            let u = t - catHugT0
+            let ok: Bool = u < 2.9 && sillRoute?.id == catHugRoute && fingers.isEmpty
+            let tg: Double = ok ? R * 0.15 * sin(Double.pi * u / 2.9) * catHugDir : catHugO * max(0, 1 - dt / 0.12)   // toward the thing 0.15R and back; touched, back in 0.12 s
+            let dO = tg - catHugO
+            if dO != 0 { moveHome(dO, 0, dt); catHugO = tg }
+            if props.indices.contains(catP) && u < 2.9 { props[catP].catT = t }
+            if !ok && abs(catHugO) < 0.3 { catHug = false; catOn = false }
+        }
+        if catOn && sillRoute?.id != catRoute && !catHug { catOn = false }
+        if catOn && catK == "push" && props.indices.contains(catP) {
+            let p = props[catP]
+            if !catTouched && drRecent(p.catT, 0.2) { catTouched = true; onEvent?(.hap(intensity: 0.2, sharpness: 0.3)) }
+            if !catDropped && (p.fell || p.gone) {   // it fell off: ∩, a happy sound, looks at you
+                catDropped = true
+                onEvent?(.hap(intensity: 0.4, sharpness: 0.3)); happyT = t; voice("happy", 0.7); eyeUser = t + 1.4
+                if sillRoute?.id == catRoute { cutSniffs(); routeEnd(abort: false) }
+                catOn = false
+            }
+        }
+        if !catOn && catAskOK() {
+            for k in props.indices {
+                let p = props[k]
+                if p.gone || p.fade != 0 || p.held != nil || p.alpha < 1 { continue }
+                guard let pt = p.placeT, t >= pt, t - pt <= 3 else { continue }
+                let w = atan2(sin(p.a), cos(p.a))
+                if !(p.tc >= 2 && abs(p.vx) + abs(p.vy) < 7 && abs(w) < 0.3) { props[k].stT = nil; continue }   // not settled yet
+                if p.stT == nil { props[k].stT = t }
+                let st: Double = props[k].stT ?? t, third: Bool = catPl.filter { t - $0 < 40 }.count >= 3
+                if t - st < 0.5 && !(third && t - st >= 0.1) { continue }   // settled for 0.5 s first (a third put-down in 40 s: at once)
+                let gap = catGap(p)
+                if gap < -R * 0.1 || gap > R * 0.45 { continue }
+                catAskGo(k, gap / R)
+                break
             }
         }
     }

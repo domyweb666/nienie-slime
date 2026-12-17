@@ -321,10 +321,11 @@ final class SlimeController: ObservableObject {
         } else { splitPhase = 0 }
         let pk = rig.purr * p.purr
         // v2.25 F5: the purr is the one thing left on the continuous channel: a low rumble swelling 3 times a second
-        if p.purrRoll >= 0.5 && pk > 0.05 {
+        let raBuzz: Double = rig.raHapLevel   // v2.68 P9: the purr's biggest moment is the long sigh at 12 s (0.55, gone in 3 s)
+        if p.purrRoll >= 0.5 && (pk > 0.05 || raBuzz > 0) {
             purrPhase = (purrPhase + dt * 3).truncatingRemainder(dividingBy: 1)
             let am: Double = 0.65 + 0.35 * sin(2 * Double.pi * purrPhase)
-            contLevel = max(contLevel, (0.12 + 0.28 * min(1, pk)) * am)
+            contLevel = max(contLevel, max(pk > 0.05 ? 0.12 + 0.28 * min(1, pk) : 0, raBuzz) * am)
             contSharp = 0.05
         }
         haptics.updateContinuous(level: contLevel, sharpness: contSharp)
