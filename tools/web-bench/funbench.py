@@ -41,7 +41,8 @@ JS = r"""
   try { HAP.log = []; } catch (_) {}
   let EXTRA = {};
   const caps = [];
-  const cap = (tag) => { try { draw(); caps.push([tag, cv.toDataURL('image/jpeg', .85)]); } catch (e) { caps.push([tag, 'ERR ' + e]); } };
+  let DOT = false;
+  const cap = (tag) => { try { draw(); if (DOT) { const q = cv.getBoundingClientRect(); ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(90,90,90,.55)'; for (const f of fingers.values()) { const v = viewV(); ctx.beginPath(); ctx.arc((f.x - CAM.x) * CAM.z + v.x, (f.y - CAM.y) * CAM.z + v.y, .9 * 60, 0, 6.2832); ctx.fill(); } ctx.restore(); } caps.push([tag, cv.toDataURL('image/jpeg', .85)]); } catch (e) { caps.push([tag, 'ERR ' + e]); } };
   const fresh = (sd) => {
     for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
     Math.random = seeded(5000 + sd * 97);
@@ -149,12 +150,37 @@ JS = r"""
       relT = t - tt0; ev('pointerup', 1, x + (still ? 0 : r), y); const post = []; for (let i = 0; i < 6 * 60; i++) { tk(); if (i % 12 === 0 && i < 300) { const c = cen(outline()); post.push([+(i / 60).toFixed(1), +((c[0] - x) * .165).toFixed(0), +((c[1] - y) * .165).toFixed(0), LIFE.st, SLP.on ? 'S' : '', NAP.on ? 'N' : '', JIG.src || '', RA.st].join(',')); } }
       const o = outline(); const d1 = Math.hypot(...[cen(o)[0] - x, cen(o)[1] - y]);
       EXTRA.arc = { post: post.join(' '), rows, pT0: +pT0.toFixed(2), st: stT, sleepAt, slp: SLP.on, relT: +relT.toFixed(2), w0: +((b00.x1 - b00.x0) * .165).toFixed(1), h0: +((b00.y1 - b00.y0) * .165).toFixed(1), snd: LOG.snd.slice(sn0).map(q => q[1] + '@' + (q[0] - tt0).toFixed(1)).filter(q => !/^(pull|press|squish)/.test(q)).join(' ').slice(0, 300), hap: (HAP.log || []).slice(hp0).map(q => q[0] + ':' + q[1] + '@' + (q[2] - tt0).toFixed(1)).join(' ').slice(0, 200), nap: typeof NAP !== 'undefined' ? NAP.n : -1, d1: +(d1 * .165).toFixed(1) }; },
+    // v2.68 P8：按臉躲貓貓。手指落在兩眼中點，按 hold 秒放開（chase＝0.8 秒後追臉三次：每次朝臉現在的位置挪 0.45R、等 0.35 秒）。
+    //   d06／in06＝按 0.6 秒時兩眼中點離手指幾毫米、兩顆眼睛離外框最小（單位 M，要 ≥0.6）；dMax＝按著期間最遠；pkOn＝PK.on 第一次是第幾秒；
+    //   asks／gig＝「嗯？」「咯咯」次數；sides＝每次換邊後 PK.s；back02＝放手 0.2 秒後臉（眼睛中點）離原位幾 R、ox02＝PK.ox 剩多少；rise＝放手後 0.8 秒內重心最多升幾毫米、top＝頭頂最多升幾毫米；
+    //   peeks＝'peek' 觸覺次數；hopMm＝放手後 0.8 秒內底部最多離地毫米
+    peekF: (hold, chase) => (tick) => { DOT = true;
+      const fm = () => { const q = EYE.pose; return [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]; };
+      const base = () => { const [lx, ly] = eyeAt(EYE.L), [rx, ry] = eyeAt(EYE.R); return [(lx + rx) / 2, (ly + ry) / 2]; };
+      const w0 = fm(), [x, y] = S(w0[0], w0[1]); let fx = x, fy = y; const sn0 = LOG.snd.length, hp0 = (HAP.log || []).length, tt0 = t;
+      const js = VIEW.skin === 'flat' ? 1 : .68, Mw = () => R * (mat.eyeSize || 1) * eyeBigF() * .118 * js + R * .02;
+      let d06 = null, in06 = null, dMax = 0, pkOn = null; const sides = [];
+      const rec = () => { const u = t - tt0, m = fm(), sm = S(m[0], m[1]), d = Math.hypot(sm[0] - fx, sm[1] - fy) * .165; if (u <= hold + .01) dMax = Math.max(dMax, d);
+        if (d06 == null && u >= .6) { d06 = +d.toFixed(1); const P = boundaryPts(), q = EYE.pose; in06 = +(Math.min(sdRing(P, q[0], q[1]), sdRing(P, q[2], q[3])) / Mw()).toFixed(2); }
+        if (pkOn == null && typeof PK !== 'undefined' && PK.on) pkOn = +u.toFixed(2); };
+      const tk = () => { tick(); rec(); };
+      ev('pointerdown', 1, x, y);
+      if (!chase) { for (let i = 0; i < Math.round(hold * 60); i++) tk(); }
+      else { for (let i = 0; i < 48; i++) tk(); for (let k = 0; k < 4; k++) { const m = fm(), sm = S(m[0], m[1]), vx = sm[0] - fx, vy = sm[1] - fy, l = Math.hypot(vx, vy) || 1, st = .45 * R * CAM.z / 6; for (let i = 0; i < 6; i++) { fx += vx / l * st; fy += vy / l * st; ev('pointermove', 1, fx, fy); tk(); } sides.push(PK.s); for (let i = 0; i < 21; i++) tk(); } for (let i = 0; i < 30; i++) tk(); }
+      const c0 = cen(outline())[1], b0 = box(outline()); const tu = t - tt0; EXTRA.relAt = +tu.toFixed(2); ev('pointerup', 1, fx, fy);
+      let back02 = null, ox02 = null, rise = 0, top = 0, hopMm = 0, bot0 = b0.y1;
+      for (let i = 1; i <= 48; i++) { tick(); const c = cen(outline())[1], b = box(outline()); rise = Math.max(rise, (c0 - c) * .165); top = Math.max(top, (b0.y0 - b.y0) * .165); hopMm = Math.max(hopMm, (bot0 - b.y1) * .165);
+        if (i === 12) { const m = fm(), bb = base(); back02 = +(Math.hypot(m[0] - bb[0], m[1] - bb[1]) / R).toFixed(2); ox02 = +Math.hypot(PK.ox, PK.oy).toFixed(3); } }
+      const sl = LOG.snd.slice(sn0), hp = (HAP.log || []).slice(hp0).map(q => q[0]);
+      EXTRA.pk = { d06, in06, dMax: +dMax.toFixed(1), pkOn, asks: sl.filter(q => q[1] === 'voice.ask').length, gig: sl.filter(q => q[1] === 'v:giggle').length, sides: sides.join(','), back02, ox02, rise: +rise.toFixed(1), top: +top.toFixed(1), hopMm: +hopMm.toFixed(1), peeks: hp.filter(k => k === 'peek').length, hopOk: PK.hopOk, intro: INTRO.on ? 1 : 0, popT: PK.popT > 0 ? +(PK.popT - tt0).toFixed(2) : null, snd: sl.map(q => q[1] + '@' + (q[0] - tt0).toFixed(2)).filter(q => !/^(pull|press|squish)/.test(q)).join(' ').slice(0, 260) };
+      DOT = false; },
     idle: (tick) => { wait(tick, 0); },
   };
+  G.peek = G.peekF(1.0, false); G.peek06 = G.peekF(.6, false); G.peek3 = G.peekF(3.0, false); G.peekChase = G.peekF(0, true); delete G.peekF;
   G.arcRub = G.arc(14, false); G.arcHold = G.arc(15, true); G.arcRub6 = G.arc(6, false); delete G.arc; G.lift2 = G.lift(4, 2, false); G.liftFast = G.lift(4, 27, false); G.liftSide = G.lift(3, 2, true); G.liftSlow = G.lift(4, .7, false);
   G.pinchP = G.pinchF(.8, .25, false); G.pinchV = G.pinchF(.8, .25, true); G.pinchH = G.pinchF(.8, .5, false); G.pinchOut = G.pinchF(.8, 2, false); delete G.pinchF; G.snap1 = G.snap(1, 'U'); G.snap25 = G.snap(2.5, 'U'); G.snapL = G.snap(2, 'L');
-  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, pinchP: .1, pinchV: .1, pinchH: .1, pinchOut: .1, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, snap1: 1.6, snap25: 1.6, snapL: 1.6, lift2: .6, liftFast: .6, liftSide: .6, liftSlow: .6, idle: 60, arcRub: 0, arcHold: 0, arcRub6: 0 };
-  const SHOTS = { arcRub: [3, 4.5, 7.5, 8.5, 11.5, 12.5, 15], arcHold: [3, 4.5, 7.5, 8.5, 11.5, 12.5, 15], tap: [.05, .12, .3, .8], hold: [.5, 1.0, 1.15, 1.5], pull: [1.6, 2.1, 2.3, 3.0], fling: [.15, .3, .8, 1.6], rub: [1.5, 3.5, 5.0, 6.2], stroke: [.6, 2.0, 3.6, 4.5],
+  const AFTER = { tap: 1.5, hold: 2.5, pull: 2.5, fling: 2.5, rub: 2.5, stroke: 2, pinch: 2, pinchP: .1, pinchV: .1, pinchH: .1, pinchOut: .1, tickle: 2, rhythm: 5, near: 1.5, drag: 2, chain: 3, chain3: 3, snap1: 1.6, snap25: 1.6, snapL: 1.6, lift2: .6, liftFast: .6, liftSide: .6, liftSlow: .6, idle: 60, arcRub: 0, arcHold: 0, arcRub6: 0, peek: 0, peek06: 0, peek3: 0, peekChase: 0 };
+  const SHOTS = { peek: [.3, .45, .7, .95, 1.05, 1.12, 1.25, 1.5], peekChase: [.7, 1.05, 1.3, 1.5, 1.7, 2.3, 3.4, 4.0], arcRub: [3, 4.5, 7.5, 8.5, 11.5, 12.5, 15], arcHold: [3, 4.5, 7.5, 8.5, 11.5, 12.5, 15], tap: [.05, .12, .3, .8], hold: [.5, 1.0, 1.15, 1.5], pull: [1.6, 2.1, 2.3, 3.0], fling: [.15, .3, .8, 1.6], rub: [1.5, 3.5, 5.0, 6.2], stroke: [.6, 2.0, 3.6, 4.5],
     pinch: [.6, 1.4, 1.6, 2.4], pinchP: [.05, .4, .72, 1.55], pinchV: [.05, .4, .72, 1.55], pinchH: [.05, .4, .72, 1.55], pinchOut: [.05, .4, .72, 1.55], tickle: [1, 2.5, 4, 4.6], rhythm: [1.8, 2.6, 3.4, 4.2], near: [1, 2, 3, 4], drag: [.8, 1.55, 2.0, 3.3], chain: [2.0, 2.45, 2.9, 3.1, 3.4, 3.7, 4.0, 4.4], chain3: [3.1, 6.1, 9.1, 12.1, 15.1, 18.1], idle: [10, 25, 40, 59], snap1: [.85, .92, .98, 1.1, 1.35], snap25: [.85, .92, .98, 1.1, 1.35], snapL: [.85, .92, .98, 1.1, 1.35] };
   const res = [];
   const list = cfg.only && cfg.only.length ? cfg.only : Object.keys(G);
@@ -207,6 +233,8 @@ def main():
             e = x['extra']['arc']; print('        揉到高峰：呼嚕開始 %s 秒、各段到 %s、放手 %s 秒、放手後 %s 秒睡著（睡著=%s）、離放手處 %s mm、nap 次數 %s、起始 外框 %sx%s mm' % (e['pT0'], e['st'], e['relT'], e['sleepAt'], e['slp'], e['d1'], e['nap'], e['w0'], e['h0']))
             print('        [秒,寬,高,呼嚕,段,眼,離指x,y mm]', ' '.join(str(q) for q in e['rows'][::2]))
             print('        放手後[秒,x,y,LIFE,睡,等,jig,段]', e['post']); print('        聲音', e['snd']); print('        觸覺', e['hap'])
+        if x.get('extra', {}).get('pk'):
+            e = x['extra']['pk']; print('        躲貓貓：按0.6秒眼睛中點離手指 %s mm（最遠 %s）、眼睛離外框最小 %s M、PK.on 在第 %s 秒、嗯？%s 次、咯咯 %s 次、每次換邊後 %s、放手0.2秒後臉離原位 %s R（PK偏移 %s）、重心升 %s mm、頭頂升 %s mm、底部離地 %s mm、peek 觸覺 %s、噗在第 %s 秒、小跳排成 %s' % (e['d06'], e['dMax'], e['in06'], e['pkOn'], e['asks'], e['gig'], e['sides'], e['back02'], e['ox02'], e['rise'], e['top'], e['hopMm'], e['peeks'], e['popT'], e['hopOk'])); print('        聲音', e['snd'])
         if x.get('extra', {}).get('trace'): print('        每3格 手指高/底離地/c/FLP.n:', x['extra']['trace'])
         if x.get('extra', {}).get('rise_end') is not None: e = x['extra']; print('        提起來：底部離窗台時手指高 %s mm、啵(手指高mm,秒) %s、啵後0.2秒重心再上 %s mm、啵前底部最高 %s mm、啵 %s 次、抗議 %s、剝 %s 下、整段手指高 %s mm、放手後0.5秒底部離窗台 %s mm、還黏著 %s | FLP %s' % (e['leave'], e['pop'], e['post'], e['pinMax'], e['pops'], e['prot'], e['peels'], e['rise_end'], e['endBot'], e['stuck'], e['flp']))
         if x.get('extra', {}).get('rows') and x['extra'].get('shrink') is None: print('        每下[序,寬+mm,高+mm,矮-mm,位移mm]:', ' '.join(str(q) for q in x['extra']['rows']))
