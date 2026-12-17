@@ -451,6 +451,9 @@ final class SlimeRig {
     // v2.23 (多米 build 86: the drops look wrong, come off too easily, too many; still no feeling it reacts to you; try a face, eyes only;
     // sleep, rhythm, swim-in and the collection all at once). lastSdt: the substep
     private var lastSdt = 1.0 / 240
+    // MARK: v2.68 P1 (web PSDT, PACC, SUBN, RG): every substep is a fixed 1/240 s; the accumulator keeps the remainder between frames (sub240 0: the v2.66 split, round(dt×240) steps of dt/n)
+    private var psdt = 1.0 / 240, pacc = 0.0, subN = 4
+    private var rgUntil = -9.0   // relGuard: the time until which the whole body's upward speed is capped (set at the release of a grab that was not a throw)
     /// Eyes: open (blinks, squints while held, shut a moment on a flinch, wide when wary), happy ∩ (purr, happy, hello, your rhythm back),
     /// squeeze > < (pulled to flee, tickled, the start of a run, a yank), sleep ∪.
     enum EyeMode { case open, happy, squeeze, sleep }
@@ -1147,6 +1150,7 @@ final class SlimeRig {
     func setup(width: Double, height: Double) {
         W = width; H = height
         sillOn = effParams.scene >= 0.5   // v2.28 窗台
+        resetV268()   // v2.68 (web setup: RG.until, jigReset, tchReset, ...)
         R = max(60, min(W * effParams.bodySize, H * 0.18, 160))   // bodySize: 0.26 before v2.9, 0.22 v2.10 to v2.23, 0.30 v2.24 (about 4 cm wide; a finger is 1.6 to 2 cm)
         cx = W / 2
         defineShape()
@@ -2852,7 +2856,10 @@ final class SlimeRig {
         guard let f = fingers.removeValue(forKey: id) else { return }
         if f.propK >= 0 { propRelease(f) }   // v2.64 擺飾變真 (web releaseFinger: propRelease, hangRelease)
         if f.hangN != nil { hangRelease(f) }
-        if f.mode == .grab { inertiaCatch() }
+        if f.mode == .grab {
+            inertiaCatch()
+            if effParams.relGuard >= 0.5 && hypot(f.vxS, f.vyS) < R * 3 { rgUntil = t + 0.5 }   // v2.68 P1 relGuard (web releaseFinger): not for a throw (3R a second and up)
+        }
         for m in f.mem { GRAB[m.i] = false }
         for dn in dentList where dn.finger == id { dn.finger = nil; dn.held = t - f.tDown }   // held: how long it was pressed (D2)
         // v2.19 A4: a finger that never touched the body does not restart the fade-in; v2.20: nor one it reached by itself (lure)
@@ -3442,8 +3449,14 @@ final class SlimeRig {
         }
 
         if mat.morph >= 0.5 { morphCoef(tl * mat.idlePace) }   // idlePace (多米 2026-11-01: the wriggle was too fast)
-        let n = max(1, Int((dt * 240).rounded()))
-        let sdt = dt / Double(n)
+        let n: Int, sdt: Double
+        if mat.sub240 >= 0.5 {   // v2.68 P1 (web update): a substep is always 1/240 s, a slow frame takes more of them, a fast one fewer (and leaves the remainder)
+            psdt = 1.0 / 240; pacc += dt / psdt
+            var nn = Int((pacc + 1e-6).rounded(.down)); pacc -= Double(nn)
+            if nn > 8 { nn = 8; pacc = 0 }
+            n = nn; sdt = psdt
+        } else { n = max(1, Int((dt * 240).rounded())); sdt = dt / Double(n); psdt = sdt; pacc = 0 }
+        subN = n
         if introOn { introStep(dt, sdt) }
         do {
             let u = introU, ts = introOn ? introS0 + (1 - introS0) * pow(u, 1.5) : 1, fo = pow(1 - u, 1.2)
@@ -3478,8 +3491,10 @@ final class SlimeRig {
         remeshCalmStep(dt)   // v2.56 補點後站穩
         fxStep(dt)   // v2.57 新六隻的招牌
         for _ in 0..<n { substep(sdt, L, Lamp, tl) }
+        if n > 0 {   // v2.68 P1: a frame shorter than one substep (sub240) takes none of these (web: if SUBN>0)
         if sillOn && sillG != nil && !props.isEmpty { decoBody(sdt * Double(n)) } else { dbOK = false }   // v2.64 擺飾變真 v2.45: once a frame (a walk's shift is added once a frame)
         drStep(sdt * Double(n))   // v2.64 擺飾變真 v2.46: 推東西
+        }
         if mat.sndWall >= 0.5 { wallStep(dt) }   // v2.64 B9 撞側牆出聲（網頁同一個位置；sndWall 0 不呼叫）
         rateStep(dt)   // v2.54 快扯變硬
         capGrowStep(dt)   // v2.54 無限拉
@@ -3529,6 +3544,13 @@ final class SlimeRig {
                 PX[i] = X[i]; PY[i] = Y[i]
                 X[i] += vx + Gh; Y[i] += vy + G
             }
+        }
+        if mat.relGuard >= 0.5 && t < rgUntil && fingers.isEmpty && !introOn && sillHop == nil && sillRoute == nil && !sillLift && !sillTanV && !clingOn {
+            // v2.68 P1 relGuard (web substep): 0.5 s after a let-go the whole body rises at most 1.5R a second (only the body's speed is cut, the shape is not touched); the deliberate jumps (the happy hop, the swim-in, the sill hop, routes, the wall) are not guarded
+            var sy = 0.0
+            for i in 0..<N { sy += Y[i] - PY[i] }
+            let vy = sy / Double(N), lim = -R * 1.5 * dt
+            if vy < lim { let d = vy - lim; for i in 0..<N { PY[i] += d } }
         }
         // 2 fingers (GWT: how much each particle is held this substep, for grabHold in shape matching)
         for i in 0..<N { GWT[i] = 0 }
@@ -9014,5 +9036,13 @@ extension SlimeRig {
         let cell: [Double]? = mmOn ? mem.cell : nil
         return BrainRead(mood: mood, z: brain.z, q: brain.q, s: brain.s, f: brain.f, e: brain.e, cell: cell, side: mem.side,
                          top: topLine(), act: brain.act, why: brain.why)
+    }
+}
+
+// MARK: - v2.68「撐住、啵、看你」(web KEYS68; P1 to P10, .vibe/fun/評審合成.json)
+extension SlimeRig {
+    /// web setup(): every state of this batch back to zero (lessons 28, 59, 62)
+    func resetV268() {
+        rgUntil = -9; pacc = 0
     }
 }

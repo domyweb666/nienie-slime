@@ -297,6 +297,22 @@ struct FeelParams: Equatable, Codable {
     var twinEye: Double = 1           // 小史萊姆的臉照主體：1 = 眼距最多 1.3 倍、臉最多歪 50 度、離外框留一顆眼睛（照 eyePose），表情照主體（眨眼、抓著瞇、被扯 > <、揉 ∩、睡著 ∪、戒的睜大）；0 = 跟 v2.62 一樣
     var markStyle: Double = 2         // v2.65 #9（多米 11-27 真機：按下去像深色甜甜圈、拉扯有深色條紋；網頁 markStyle，實作對照.md）按壓、拉扯的痕跡：2 = B 壓薄透光（手指下變透變亮、周圍一圈稍濃、放手往外漾；拉長那段中間透、兩側濃），1 = 只做共同的那層（設計稿 D 只看外形：凹痕不進高度場、細的地方不推背景），0 = 跟 v2.63 一樣
     var twinFb: Double = 1            // 小史萊姆的聲音和觸感照主體：1 = 按、拉、拉絲、揉、兩指捏、質地微震、放手、點一下、被扯、被揉，強度照主體同一張表、乘面積比的 1/4 次方；0 = 跟 v2.62 一樣（按 0.3、放手 0.4 兩聲）
+    // v2.68「撐住、啵、看你」（多米 12-15：我覺得目前不好玩）。網頁 KEYS68 那一塊；三個材質同名同預設，0 逐點回 v2.66。SlimeRig MARK v2.68
+    var sub240: Double = 1            // P1 物理小步固定每秒 240 步：手機本來就是（SlimeRig.update 的累加器，每小步固定 1/240 秒）；0 = 舊切法 n = round(dt×240)、每步 dt/n
+    var relGuard: Double = 1          // P1 放手後 0.5 秒內整團往上最多每秒 1.5R（只扣整團速度、形狀不動）；刻意的跳、甩出去（放手時手指每秒 3R 以上）不管。0 = v2.66
+    var jig: Double = 1               // P2 碰到就整隻擠扁、Q 兩下回來，點幾下都一樣大（也給 P3、P5、P6、P7、P10 用）。0 = v2.66
+    var tapChain: Double = 1          // P3 連點越點越憋，第 6 到 9 下某一下爆開（四種結局加融化）；連點不逃、不加戒。0 = v2.66
+    var eyeBig: Double = 1            // P4 眼睛大一號、> < 至少停 0.6 秒、∩ 至少停 1 秒。0 = v2.66
+    var eyeBigK: Double = 1.35        // P4 眼睛放大倍數（eyeBig 開著才算，1 到 1.8）
+    var snap: Double = 1              // P5 拉長放手，沿你拉的方向縮回去彈兩下（取代放手那一甩）。0 = v2.66
+    var liftPop: Double = 1           // P6 往上提離開窗台那一下「啵」：擠扁、聲音、震動。0 = v2.66
+    var liftStick: Double = 0         // P6 往上提先黏在窗台上撐一下才啵（預設關：亂提 90 組種子比 v2.66 多翻面）
+    var pinchPuff: Double = 0         // P7 兩指捏：被夾的方向變窄、另一邊擠高，捏到底「噗啾」（預設關：亂夾 60 組種子比 v2.66 多翻面）
+    var heldBump: Double = 1          // P10 你揉、按、慢拖的時候，牠碰到擺飾只晃不倒、不出聲。0 = v2.66
+    var catAsk: Double = 1            // P10 你把擺飾放到牠旁邊，牠先看東西、再看你，然後推下去（四次裡一次抱著）；被牠推下去的 3 秒回來。0 = v2.66
+    var hitJig: Double = 1            // P10 牠撞到擺飾或側牆夠快，自己也擠扁一下。0 = v2.66
+    var rubArc: Double = 1            // P9 揉或按著不動：呼嚕滿 4、8、12 秒攤一層、再攤一層慢眨、大吐一口氣；這時放手 3 秒後在手邊睡著。0 = v2.66
+    var peekaboo: Double = 1          // P8 按住牠的臉不動 0.5 秒：臉從手指旁邊探出來偷看，追 3 次咯咯笑；放手「噗」彈回。0 = v2.66
     var endless: Double = 1           // v2.54 無限拉 (多米 11-22: pulled 5 cm it grew 3 cm and stopped; it should stretch without end and stay under the finger): the finger never gives way, the soft limits (maxPull, memMax) are off, and each edge's hard limit widens by `capG` while the held patch cannot keep up; 0 = v2.53
     var growK: Double = 1.5           // how fast the edge limits widen while the held patch lags the finger (e to this power a second)
     var growMax: Double = 12          // the most the edge limits widen
@@ -690,7 +706,7 @@ struct TuneField: Identifiable {
     var section = "手感"
     var id: String { name }
 
-    static let sections = ["手感", "按壓與記形", "活物感", "觸覺", "聲音", "外形", "這一批 v2.61", "這一批 v2.63", "這一批 v2.64", "這一批 v2.65"]
+    static let sections = ["手感", "按壓與記形", "活物感", "觸覺", "聲音", "外形", "這一批 v2.61", "這一批 v2.63", "這一批 v2.64", "這一批 v2.65", "這一批 v2.68"]
 
     static let all: [TuneField] = [
         TuneField(key: \.alpha, name: "回彈硬度", hint: "越大越快回去、越硬", range: 0.05...0.8, step: 0.01),
@@ -1039,6 +1055,22 @@ struct TuneField: Identifiable {
         TuneField(key: \.twinEye, name: "小史萊姆的臉照主體 v2.65", hint: "1：撕下來那隻的眼睛照主體那套：眼距最多 1.3 倍、臉最多歪 50 度、離外框留一顆眼睛，兩指往兩邊拉臉也不會被拆開；表情跟主體一樣（眨眼、抓著瞇、被扯 > <、揉 ∩、睡著 ∪、戒的時候睜大）。0 回 v2.62", range: 0...1, step: 1, section: "這一批 v2.65"),
         TuneField(key: \.markStyle, name: "按壓拉扯的痕跡 v2.65", hint: "（多米 11-27 真機：按下去像深色甜甜圈、兩個圓疊在一起，拉扯時身體裡有深色長條）2＝B 壓薄透光（多米選的）：手指下那塊變透變亮、周圍一圈稍濃，放手往外漾一下；拉長那段中間透、兩側濃。1＝只做共同的那層（設計稿 D 只看外形：凹痕不進高度場、細的地方不推背景，什麼都不畫）。0＝v2.63 現況", range: 0...2, step: 1, section: "這一批 v2.65"),
         TuneField(key: \.twinFb, name: "小史萊姆的聲音觸感照主體 v2.65", hint: "1：撕下來那隻按、拉、拉絲、揉、兩指捏、質地微震、放手、點一下、被扯、被揉都跟主體同一套聲音和震動，強度照主體的表、乘面積比的 1/4 次方（約 0.82）。0 回 v2.62（只有按 0.3、放手 0.4 兩聲）", range: 0...1, step: 1, section: "這一批 v2.65"),
+        // v2.68（網頁 KEYS68 那一塊；三個材質同名同預設）
+        TuneField(key: \.sub240, name: "物理小步固定每秒 240 步 v2.68", hint: "P1：每小步固定 1/240 秒（手機本來就是，累加器）。0 回 v2.66 的切法", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.relGuard, name: "放手後不自己往上飛 v2.68", hint: "P1：放手後 0.5 秒內整團往上最多每秒 1.5R（約 2.6 公分），只扣整團速度、形狀不動；刻意的跳、甩出去（放手時手指每秒 3R 以上）不管。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.jig, name: "碰到就整隻擠扁 v2.68", hint: "P2：手指落下那一格沿「手指到身體中心」那條線壓扁、兩側鼓出來，照材質 Q 回來（黏土一下、麻糬兩下、果凍三下），點幾下都一樣大；睡著軟三成。P3、P5、P6、P7、P10 都用這個，關掉它們的擠扁也沒了。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.tapChain, name: "連點越點越憋 v2.68", hint: "P3：前兩下擠扁加牠自己縮，第 3 下起越憋（挺高、> <、「噗」越來越高、手機越來越重），第 6 到 9 下某一下爆開：跳開、攤一灘、挺一根、扭三下（洗牌，連兩串不重複），每 8 串融化再彈起來；連點不逃、不加戒。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.eyeBig, name: "眼睛大一號 v2.68", hint: "P4：兩顆眼睛放大（倍數看下一條），腮紅不變；> < 至少停 0.6 秒、∩ 至少停 1 秒。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.eyeBigK, name: "眼睛放大倍數 v2.68", hint: "P4：眼睛大小乘這個（eyeBig 開著才算）；1 等於沒放大，1.35 預設，1.8 很大", range: 1...1.8, step: 0.01, section: "這一批 v2.68"),
+        TuneField(key: \.snap, name: "拉長放手縮回彈兩下 v2.68", hint: "P5：拉開 0.5R 以上放手，沿你拉的那條線先縮再伸再縮，晃兩下停在記住的形狀；取代大力拉完放手那一甩。要 jig 開著。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.liftPop, name: "提起來離開窗台「啵」 v2.68", hint: "P6：一根手指往上提，底部離開窗台那一下：沿提的方向擠扁、「啵」聲、眼睛 ∩、暖色、手機震。要 jig 開著才有擠扁。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.liftStick, name: "提起來先黏住 v2.68", hint: "P6（預設關）：底部那圈先黏在窗台，被拉出脖子、再提約 1 公分一顆顆剝開才啵。亂提 90 組種子比 v2.66 多翻面，所以預設關", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.pinchPuff, name: "兩指捏噗啾 v2.68", hint: "P7（預設關）：兩指往中間夾，夾的方向變窄、另一邊鼓高，夾到起始距離 45% 以下頭頂「噗啾」冒一團，放手彈開。亂夾 60 組種子比 v2.66 多翻面，所以預設關", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.heldBump, name: "揉按慢拖不撞倒擺飾 v2.68", hint: "P10：你的手指在牠身上揉、按、慢慢拖（手速每秒 10 公分以下）時，牠碰到蠟燭、罐子只晃不倒、不出聲。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.catAsk, name: "把擺飾放旁邊牠先看再推 v2.68", hint: "P10：你把蠟燭或罐子拖到牠旁邊放開，牠先看東西、再看你，四次裡三次推下窗台，一次圈住抱著；被牠推下去的 3 秒回來。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.hitJig, name: "撞到東西自己也擠扁 v2.68", hint: "P10：牠撞到擺飾或側牆夠快（每秒 3R 以上、沒有手指抓著）也擠扁一下。要 jig 開著。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.rubArc, name: "揉到高峰再收尾 v2.68", hint: "P9：呼嚕累計 4 秒攤一層、8 秒再攤一層加慢眨、12 秒大吐一口氣；這時放手 3 秒後在手邊睡著（120 秒內最多一次）。0 回 v2.66：一路一樣、呼嚕累計 60 秒放手 6 秒才睡", range: 0...1, step: 1, section: "這一批 v2.68"),
+        TuneField(key: \.peekaboo, name: "按住臉躲貓貓 v2.68", hint: "P8：按住牠的臉不動 0.5 秒，臉從手指旁邊探出來偷看；手指追過去換邊，4 秒內 3 次咯咯笑；按 0.5 到 2.2 秒放手「噗」彈回、跳一下。0 回 v2.66", range: 0...1, step: 1, section: "這一批 v2.68"),
     ]
 }
 
