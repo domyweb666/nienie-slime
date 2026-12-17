@@ -3738,7 +3738,7 @@ function selfMove(){if(mat.bumpSoft>=.5&&mat.tapChain>=.5&&t<TCH.soft&&!fingers.
 // v2.68 P10 heldBump：你的手指在牠身上揉、按、慢慢拖（平滑後手速 5.7R/s 以下，約每秒 10 公分）的時候，牠碰到擺飾只晃不倒、不出聲（走 bumpSoft 那套 lean、move 上限）；甩、推、牠故意推的照舊
 function hitGrab(){for(const f of fingers.values())if(f.mode==='grab')return true;return false}
 const HSL={s:false,t:-9};   // 最後一格有手指在身上時是不是慢的（s）、那一格的時間（t）
-function heldSlow(){if(!(mat.heldBump>=.5))return false;if(!fingers.size)return HSL.s&&drRecent(HSL.t,1.2);   // 放手那一下不算甩（手指最後是慢的）：身體彈回來、縮回去的 1.2 秒內還是只晃不倒。甩出去（最後一格手速 5.7R/s 以上）照舊
+function heldSlow(){if(!(mat.heldBump>=.5))return false;if(!fingers.size)return HSL.s&&drRecent(HSL.t,2.4);   // 放手那一下不算甩（手指最後是慢的）：身體彈回來、縮回去的 1.2 秒內還是只晃不倒。甩出去（最後一格手速 5.7R/s 以上）照舊
   let n=0;for(const f of fingers.values()){if(f.mode!=='grab'&&f.mode!=='stroke')continue;if(f.mode==='stroke'&&!f.on)continue;if(Math.hypot(f.vxS||0,f.vyS||0)>=R*5.7){HSL.s=false;return false}n++}if(n>0){HSL.s=true;HSL.t=t}return n>0}
 function softHold(p,dt){if(!drRecent(p.softT,SOFTB.hold)||p.held||p.tip||drRecent(p.fingT,1.2)||drRecent(p.catT,2))return;const w=Math.atan2(Math.sin(p.a),Math.cos(p.a)),m=R*SOFTB.move;
   if(Math.abs(w)>SOFTB.lean){p.a-=Math.sign(w)*Math.min(Math.abs(w)-SOFTB.lean,SOFTB.back*dt);if(p.va*w>0)p.va=0}
