@@ -6,8 +6,9 @@
 // 壞掉的原文留一份在 nienie.care.bad（只留最近一份），不直接清掉。
 // 規格：.vibe/安全標準.md「本機存檔」、.vibe/標準清單.md「養成版 片 A2」。測試在 care-save.test.js。
 //
-// 存的樣子（版本 1）：{"v":1,"full":0.333333,"t":1800000000000,"on":1}
-//   full 肚子 0 到 1；t 這個數字是幾點算的（毫秒）；on 養成總開關。
+// 存的樣子（版本 1）：{"v":1,"full":0.333333,"t":1800000000000,"on":1,"dirt":[1,0.5,0,0,0,0],"tired":0.4,"nap":0}
+//   full 肚子 0 到 1；t 這些數字是幾點算的（毫秒）；on 養成總開關。
+//   B1 加的：dirt 身上每一塊斑 0 到 1；tired 睏 0 到 1；nap 幾點睡著的（0 是醒著）。舊存檔沒有這三個欄位：當作乾淨、不睏、醒著，版本號不變。
 // 之後改格式：VERSION 加 1，在 UP 補一條「從舊版轉成下一版」，舊資料才讀得回來。
 (function (root, factory) {
   var care = typeof module === 'object' && module.exports ? require('./care.js') : root.CARE;
@@ -61,7 +62,8 @@
   // 寫。成功回 true。只寫 nienie.care 這一格。
   function save(store, state, on) {
     var s = CARE.sane(state, 0);
-    return put(store, KEY, JSON.stringify({ v: VERSION, full: +s.full.toFixed(6), t: Math.round(s.t), on: on ? 1 : 0 }));
+    return put(store, KEY, JSON.stringify({ v: VERSION, full: +s.full.toFixed(6), t: Math.round(s.t), on: on ? 1 : 0,
+      dirt: s.dirt.map(function (x) { return +x.toFixed(6); }), tired: +s.tired.toFixed(6), nap: Math.round(s.nap) }));
   }
 
   return { KEY: KEY, BAD_KEY: BAD_KEY, VERSION: VERSION, UP: UP, load: load, save: save };

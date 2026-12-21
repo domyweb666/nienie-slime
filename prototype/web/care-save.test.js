@@ -135,9 +135,37 @@ test('要存的狀態本身是壞的：寫進去的還是合法的', function ()
   });
 });
 
-test('存檔裡只有遊戲狀態：v、full、t、on 四個欄位', function () {
+test('存檔裡只有遊戲狀態：v、full、t、on、dirt、tired、nap', function () {
   var s = mem(); SAVE.save(s, CARE.fresh(T0), 1);
-  assert.deepStrictEqual(Object.keys(JSON.parse(s.d[KEY])).sort(), ['full', 'on', 't', 'v']);
+  assert.deepStrictEqual(Object.keys(JSON.parse(s.d[KEY])).sort(), ['dirt', 'full', 'nap', 'on', 't', 'tired', 'v']);
+});
+
+test('舊存檔（只有 full、t、on）：肚子不變，乾淨、不睏、醒著，版本號不變', function () {
+  var init = {}; init[KEY] = '{"v":1,"full":0.4,"t":' + T0 + ',"on":1}';
+  var s = mem(init), r = SAVE.load(s, T0);
+  assert.strictEqual(r.status, 'ok'); assert.strictEqual(r.st.full, 0.4); assert.strictEqual(r.st.t, T0);
+  assert.deepStrictEqual(r.st.dirt, [0, 0, 0, 0, 0, 0]); assert.strictEqual(r.st.tired, 0); assert.strictEqual(r.st.nap, 0);
+  SAVE.save(s, r.st, r.on); assert.strictEqual(JSON.parse(s.d[KEY]).v, 1);
+});
+
+test('髒、睏、睡著：存了再讀一樣；關著睡滿 6 小時回來是醒的、不睏', function () {
+  var s = mem(), st = CARE.advance(CARE.fresh(T0), T0 + 18 * H);
+  st = CARE.wash(st, T0 + 18 * H, 0, 1).st;
+  var sl = CARE.sleep(st, T0 + 18 * H); assert.strictEqual(sl.slept, true);
+  SAVE.save(s, sl.st, 1);
+  var r = SAVE.load(s, T0 + 18 * H);
+  assert.deepStrictEqual(r.st.dirt, [0, 1, 0.25, 0, 0, 0]); near(r.st.tired, 0.9); assert.strictEqual(r.st.nap, T0 + 18 * H);
+  var still = CARE.read(CARE.advance(r.st, T0 + 20 * H)); assert.strictEqual(still.asleep, true);
+  var up = CARE.read(CARE.advance(r.st, T0 + 24 * H)); assert.strictEqual(up.asleep, false); assert.strictEqual(up.sleepy, false); assert.strictEqual(up.tiredPct, 0);
+});
+
+test('新欄位壞掉：用預設或夾回範圍，不當掉', function () {
+  ['"dirt":0.7', '"dirt":"x"', '"dirt":{}', '"dirt":null', '"dirt":[9,-1,"a",null]', '"tired":9', '"tired":"x"', '"tired":-1', '"nap":-5', '"nap":"x"', '"nap":1e999', '"dirt":[1,1,1,1,1,1,1,1,1]'].forEach(function (f) {
+    var init = {}; init[KEY] = '{"v":1,"full":0.4,"t":' + T0 + ',' + f + '}'; var r = SAVE.load(mem(init), T0);
+    assert.strictEqual(r.status, 'ok', f); assert.strictEqual(r.st.full, 0.4, f);
+    assert.strictEqual(r.st.dirt.length, 6, f); r.st.dirt.forEach(function (x) { assert.ok(x >= 0 && x <= 1, f); });
+    assert.ok(r.st.tired >= 0 && r.st.tired <= 1, f); assert.ok(r.st.nap >= 0 && r.st.nap <= r.st.t, f);
+  });
 });
 
 test('這個檔沒有自己去碰 localStorage、系統時間、畫面，也沒有印東西', function () {

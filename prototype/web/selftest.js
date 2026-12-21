@@ -3344,7 +3344,7 @@
       raisePanel(); r.a = [txt()]; sys += 60e3; raisePanel(); r.a.push(txt());
       r.b = []; for (let k = 0; k < 3; k++) { $('care-skip').click(); r.b.push(txt()); }
       RAISE.st = CARE.fresh(RAISE.clock.now()); $('care-on').click(); r.c = [txt()]; $('care-skip').click(); sys += 20 * CARE.HOUR; raisePanel(); r.c.push(txt()); $('care-on').click(); r.c.push(txt());
-      const arm = on => { RAISE.on = on; RAISE.st = { v: 1, full: 1, t: RAISE.clock.now() }; const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(10901); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+      const arm = on => { RAISE.on = on; RAISE.st = CARE.fresh(RAISE.clock.now()); /* 吃飽、乾淨、不睏 */ const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(10901); SLIME = SLIMES.indexOf(S); curMat = S.mat;
         mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, wander: 0, morph: 0 }; setup(); impReset(); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; WANDER.next = 1e5; steps(60);
         const [x, y] = scr(globalC.xc, globalC.yc), out = []; ev('pointerdown', 1, x, y); for (let i = 1; i <= 40; i++) { ev('pointermove', 1, x + i * 2, y - i * 2); steps(1); raisePanel(); out.push(...X.slice(0, N), ...Y.slice(0, N)); } ev('pointerup', 1, x + 80, y - 80); for (let i = 0; i < 60; i++) { steps(1); out.push(...X.slice(0, N), ...Y.slice(0, N)); } return out; };
       const far = (p, q) => { let m = p.length === q.length ? 0 : 99; for (let i = 0; i < p.length && m < 99; i++) m = Math.max(m, Math.abs(p[i] - q[i])); return m; }, c1 = arm(0), c2 = arm(0); arm(0); arm(0); const A = arm(1), B = arm(0), C = arm(0); r.d = { n: A.length, cold: far(c1, c2), max: far(A, B), ctrl: far(B, C) };

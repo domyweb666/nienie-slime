@@ -157,6 +157,91 @@ test('這個檔沒有偷讀系統時間：Date 只出現在 makeClock 的預設�
   assert.ok(!/\b(document|window|localStorage|performance)\b/.test(code), '引擎不准碰畫面和存檔');
 });
 
+function after(h, s) { return CARE.advance(s || CARE.fresh(T0), T0 + h * H); }
+
+test('剛裝好：乾淨、不睏、醒著，看不出任何樣子', function () {
+  var r = CARE.read(CARE.fresh(T0));
+  assert.strictEqual(r.dirtPct, 0); assert.strictEqual(r.dirty, false); assert.strictEqual(r.tiredPct, 0); assert.strictEqual(r.sleepy, false); assert.strictEqual(r.asleep, false); assert.strictEqual(r.sleepK, 0);
+});
+
+test('髒：24 小時 50% 明顯髒（前三塊滿），48 小時 100%，之後停住', function () {
+  var a = CARE.read(after(24));
+  assert.strictEqual(a.dirtPct, 50); assert.strictEqual(a.dirty, true);
+  [1, 1, 1, 0, 0, 0].forEach(function (x, i) { near(a.spots[i], x); });
+  assert.strictEqual(CARE.read(after(23)).dirty, false);
+  assert.strictEqual(CARE.read(after(48)).dirtPct, 100); assert.strictEqual(CARE.read(after(500)).dirtPct, 100);
+});
+
+test('睏：13 小時還不睏，14 小時開始睏，越晚越睏', function () {
+  assert.strictEqual(CARE.read(after(13)).sleepy, false); assert.strictEqual(CARE.read(after(13)).sleepK, 0);
+  var a = CARE.read(after(14)); assert.strictEqual(a.sleepy, true); assert.strictEqual(a.tiredPct, 70); near(a.sleepK, 0.5, 1e-6);
+  near(CARE.read(after(20)).sleepK, 1); assert.strictEqual(CARE.read(after(100)).tiredPct, 100);
+});
+
+test('哄睡：不睏睡不著；睏了才睡；睡著再哄沒有作用', function () {
+  assert.strictEqual(CARE.sleep(CARE.fresh(T0), T0 + 10 * H).slept, false);
+  var a = CARE.sleep(CARE.fresh(T0), T0 + 15 * H); assert.strictEqual(a.slept, true); assert.strictEqual(a.st.nap, T0 + 15 * H);
+  assert.strictEqual(CARE.sleep(a.st, T0 + 16 * H).slept, false);
+});
+
+test('睡滿 6 小時：醒著、不睏；之後醒多久算多久', function () {
+  var s = CARE.sleep(CARE.fresh(T0), T0 + 30 * H).st;                 // 睏到 100% 才睡
+  var mid = CARE.read(CARE.advance(s, T0 + 33 * H)); assert.strictEqual(mid.asleep, true); assert.strictEqual(mid.tiredPct, 50); assert.strictEqual(mid.sleepK, 0);
+  var up = CARE.advance(s, T0 + 36 * H); assert.strictEqual(up.nap, 0); assert.strictEqual(up.tired, 0);
+  near(CARE.advance(s, T0 + 46 * H).tired, 0.5);                      // 36 點醒，又醒了 10 小時
+});
+
+test('睡到一半被叫醒：記下睡多久、回復多少；沒在睡叫了沒事', function () {
+  var s = CARE.sleep(CARE.fresh(T0), T0 + 18 * H).st;
+  var w = CARE.wake(s, T0 + 21 * H);
+  assert.strictEqual(w.woke, true); assert.strictEqual(w.ms, 3 * H); near(w.gain, 0.5); near(w.st.tired, 0.4); assert.strictEqual(w.st.nap, 0);
+  assert.strictEqual(CARE.wake(w.st, T0 + 21 * H).woke, false);
+});
+
+test('髒、睏、睡著：分段補算跟一次補算一樣（含跨過睡醒那一刻）', function () {
+  [CARE.fresh(T0), CARE.sleep(CARE.fresh(T0), T0 + 15 * H).st].forEach(function (s0) {
+    var from = s0.t, once = CARE.advance(s0, from + 40 * H), s = s0;
+    for (var i = 1; i <= 2400; i++) s = CARE.advance(s, from + i * 60e3);
+    near(s.full, once.full, 1e-9); near(s.tired, once.tired, 1e-9); assert.strictEqual(s.nap, once.nap);
+    once.dirt.forEach(function (x, i) { near(s.dirt[i], x, 1e-9); });
+  });
+});
+
+test('時間倒退、換總開關：髒和睏不動，已經睡了多久不變', function () {
+  var s = CARE.advance(CARE.sleep(CARE.fresh(T0), T0 + 15 * H).st, T0 + 17 * H);
+  [CARE.advance(s, T0), CARE.rebase(s, T0 + 100 * H)].forEach(function (r) {
+    assert.strictEqual(r.t - r.nap, 2 * H); near(r.tired, s.tired); assert.deepStrictEqual(r.dirt, s.dirt); assert.strictEqual(r.full, s.full);
+  });
+});
+
+test('洗：洗哪塊扣哪塊，髒的數字照比例降；再髒先補洗掉的那塊；-1 整隻洗乾淨', function () {
+  var s = after(24), a = CARE.wash(s, s.t, 1, 0.5);
+  near(a.washed, 1 / 12); near(CARE.read(a.st).dirt, 0.5 - 1 / 12);
+  var b = CARE.wash(a.st, s.t, 1, 0.49); assert.strictEqual(b.st.dirt[1], 0, '剩一點點直接清掉'); assert.strictEqual(CARE.read(b.st).dirtPct, 33);
+  var c = CARE.advance(b.st, s.t + 4 * H); near(c.dirt[1], 0.5); assert.strictEqual(c.dirt[3], 0);
+  assert.strictEqual(CARE.read(CARE.wash(c, c.t, -1).st).dirt, 0);
+  near(s.dirt[1], 1, 1e-9);                                            // 不改傳進來的狀態
+  assert.strictEqual(CARE.wash(s, s.t, 99, 1).washed, 0);
+});
+
+test('餵一口不會把髒、睏、睡著弄丟', function () {
+  var s = CARE.sleep(CARE.fresh(T0), T0 + 15 * H).st, r = CARE.feed(s, T0 + 15 * H);
+  assert.strictEqual(r.ate, true); assert.strictEqual(r.st.nap, s.nap); near(r.st.tired, s.tired); assert.deepStrictEqual(r.st.dirt, s.dirt);
+});
+
+test('髒和睏的壞資料、壞時間：不當掉，數字在範圍內', function () {
+  [null, {}, 'x', { dirt: 3 }, { dirt: [NaN, 9, -9] }, { tired: 'x', nap: -1 }, { tired: 9, nap: 9e15, t: T0 }].forEach(function (raw) {
+    [T0, NaN, undefined].forEach(function (n) {
+      assert.doesNotThrow(function () {
+        [CARE.advance(raw, n), CARE.wash(raw, n, 0, 'x').st, CARE.sleep(raw, n).st, CARE.wake(raw, n).st, CARE.rebase(raw, n)].forEach(function (s) {
+          assert.strictEqual(s.dirt.length, 6); s.dirt.forEach(function (x) { assert.ok(x >= 0 && x <= 1); });
+          assert.ok(s.tired >= 0 && s.tired <= 1 && s.nap >= 0 && isFinite(s.t));
+        });
+      });
+    });
+  });
+});
+
 tests.forEach(function (t) {
   try { t[1](); } catch (e) { failed++; console.log('FAIL ' + t[0] + '\n     ' + (e && e.message)); }
 });

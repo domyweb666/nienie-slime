@@ -129,7 +129,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <div class="tune hidden" id="tune">
   <div class="tune-head"><b>調整面板</b><span>長按「捏捏」開關</span></div>
   <div id="care-box" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><b>養成</b><output id="care-read" style="font-weight:700"></output></div>
-    <div class="tune-actions"><button id="care-skip">快轉 8 小時</button><button id="care-full">回到吃飽</button><button id="care-on" aria-pressed="true">養成：開</button></div><small id="care-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
+    <output id="care-read2" style="display:block;font-weight:700;text-align:right;margin:-4px 0 8px"></output>
+    <div class="tune-actions"><button id="care-skip">快轉 8 小時</button><button id="care-day">快轉 1 天</button><button id="care-full">回到吃飽</button><button id="care-on" aria-pressed="true">養成：開</button></div><small id="care-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
   <div id="sliders"></div>
   <div class="tune-actions" id="cands"><button data-c="6">候選 6 黏滯 0.03</button><button data-c="19">候選 19 凍住</button><button data-c="2">候選 2 特別回彈</button><button data-c="41">41 對照：關橫檔</button><button data-c="21">21 回家慢</button><button data-c="22">22 放手餘韻</button><button data-c="23">23 呼吸</button><button data-c="25">25 滑脫</button><button data-c="26">26 黏連</button><button data-c="27">27 局部鼓</button><button data-c="33">33 家 0.46</button><button data-c="34">34 描邊粗細</button><button data-c="27v">v2.7 對照（舊外形）</button><button data-c="212">v2.12 對照（鏡頭最遠 0.45）</button><button data-c="219">v2.19 對照（不跟手、凹痕慢、沒有印象）</button><button data-c="220">v2.20 對照（整團只跟三成五）</button><button data-c="221">v2.21 對照（不出聲）</button><button data-c="222">v2.22 對照（沒眼睛、不睡、不回節奏、跳過來）</button><button data-c="223">v2.23 對照（身體小、反應小、揉沒反應）</button><button data-c="226">v2.26 對照（有眼睛、沒觸手、不變色）</button><button data-c="225">v2.25 對照（一碰就抓、凹痕小）</button><button data-c="224">v2.24 對照（放手一閃就回去）</button></div>
   <div class="tune-actions"><button id="tm-jelly">材質：果凍</button><button id="tm-mochi">材質：麻糬</button><button id="tm-clay">材質：黏土</button></div>
@@ -4506,12 +4507,13 @@ function raiseStore(){if(RAISE.store)return RAISE.store;try{return localStorage}
 function raiseLoad(){const o=CARESAVE.load(raiseStore(),RAISE.clock.now());RAISE.st=o.st;RAISE.on=o.on;RAISE.writable=o.writable;RAISE.status=o.status;if(RAISE.on)RAISE.st=CARE.advance(RAISE.st,RAISE.clock.now());raiseSave()}   // 每次打開都存一筆：第一次開、壞資料重來要從這一刻起算；存檔記的時間比現在晚（快轉過、手機時間往回調）也要改記成現在，不然下次開還是比現在晚，牠會一直不餓
 function raiseSave(){if(RAISE.noSave||!RAISE.writable)return false;raiseRead();return CARESAVE.save(raiseStore(),RAISE.st,RAISE.on)}   // 讀到比這版新的存檔時 writable 是 false，不蓋
 function raiseRead(){if(!RAISE.on)return null;RAISE.st=CARE.advance(RAISE.st,RAISE.clock.now());return CARE.read(RAISE.st)}   // 關著回 null
-function raiseSwitch(on){on=on?1:0;if(on===RAISE.on)return;raiseRead();RAISE.on=on;if(on)RAISE.st={...RAISE.st,t:RAISE.clock.now()}}
+function raiseSwitch(on){on=on?1:0;if(on===RAISE.on)return;raiseRead();RAISE.on=on;if(on)RAISE.st=CARE.rebase(RAISE.st,RAISE.clock.now())}
 function raiseSkip(hours){if(RAISE.on)RAISE.clock.skip(hours*CARE.HOUR)}
 function raiseRefill(){if(RAISE.on)RAISE.st=CARE.fresh(RAISE.clock.now())}   // 面板「回到吃飽」：A4 有食物之前，快轉完只有這顆回得去
 const RAISE_NOTE={newer:'這份存檔是比較新的版本存的，這次不會存。',bad:'原本的存檔讀不出來，已經留一份備份，從吃飽重新開始。',nostore:'這個瀏覽器存不了東西，關掉就會忘記。'};
-function raisePanel(){const r=raiseRead(),b=$('care-on');$('care-read').textContent=r?'肚子 '+r.fullPct+'%'+(r.label?'　'+r.label:''):'養成關閉';b.textContent='養成：'+(r?'開':'關');b.setAttribute('aria-pressed',String(!!r));$('care-skip').disabled=!r;$('care-full').disabled=!r;$('care-note').textContent=RAISE_NOTE[RAISE.status]||''}
+function raisePanel(){const r=raiseRead(),b=$('care-on');$('care-read').textContent=r?'肚子 '+r.fullPct+'%'+(r.label?'　'+r.label:''):'養成關閉';b.textContent='養成：'+(r?'開':'關');b.setAttribute('aria-pressed',String(!!r));$('care-read2').textContent=r?'髒 '+r.dirtPct+'%　睏 '+r.tiredPct+'%'+(r.asleep?'　睡覺中':r.sleepy?'　想睡':''):'';$('care-skip').disabled=!r;$('care-day').disabled=!r;$('care-full').disabled=!r;$('care-note').textContent=RAISE_NOTE[RAISE.status]||''}
 $('care-skip').addEventListener('click',()=>{raiseSkip(8);raiseSave();raisePanel()});
+$('care-day').addEventListener('click',()=>{raiseSkip(24);raiseSave();raisePanel()});
 $('care-full').addEventListener('click',()=>{raiseRefill();raiseSave();raisePanel()});
 $('care-on').addEventListener('click',()=>{raiseSwitch(!RAISE.on);raiseSave();raisePanel()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)raiseSave()});addEventListener('pagehide',()=>raiseSave());
