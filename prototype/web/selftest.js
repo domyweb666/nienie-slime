@@ -3414,6 +3414,60 @@
     for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
     Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, bulgeT: -9, look: null, icon: false }); raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
     res.T111_feed = r; res.PASS.feed = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T112 養成版 B2、B3「髒斑、揉乾淨」（.vibe/標準清單.md「養成版 組塊 B」）。窗台、白天、芋圓、真正的預設，60 Hz，時鐘和存放處是假的，手指用真的 pointer 事件。
+  //   a 剛開：0 塊；按「快轉 1 天」：髒 50%、3 塊；再按一次：100%、6 塊；重建一次，6 塊的位置（綁的粒子）一樣
+  //   b 在斑上點一下、按著不動 2 秒：都沒掉
+  //   c 在第 1 塊上輕輕來回揉：1.8 到 3.5 秒淡掉，別塊不動，髒 50% 變 33%，放手後存檔那一格是 0
+  //   d 把剩下的揉掉：髒歸零、抖一下、存檔全 0　e 養成關著：看不到斑、揉了數字不動　f 只寫過 nienie.care、真的 localStorage 一個字都沒變
+  { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, R0 = { ...RAISE }, r = {}, K = 'nienie.care', ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
+    const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+    const store = { d: {}, w: [], getItem(k) { return k in this.d ? this.d[k] : null; }, setItem(k, v) { this.w.push(k); this.d[k] = String(v); } }, saved = () => JSON.parse(store.d[K]);
+    try { let sys = 1e12; RAISE.clock = CARE.makeClock(() => sys); RAISE.store = store; RAISE.noSave = false; RAISE.writable = true;
+      const arm = (dirt, sd) => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); RAISE.on = 1; RAISE.st = { ...CARE.fresh(RAISE.clock.now()), dirt }; foodReset(); Object.assign(CAREFX, { hk: 0, sk: 0, yawn: 0, abed: false, bulgeT: -9, shakeT: -9 }); const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(11200 + sd); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+        mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, wander: 0, morph: 0 }; setup(); impReset(); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; WANDER.next = 1e5; WASH.cleanT = -9; LULL.g = 0; steps(60); };
+      const at = k => { const i = DIRT.pts[k][0]; return scr(X[i], Y[i]); };
+      const rub = (k, max) => { const [x, y] = at(k); ev('pointerdown', 7, x, y); let n = 0; while (n < max && RAISE.st.dirt[k] >= .05) { const [px, py] = at(k); ev('pointermove', 7, px + 14 * Math.sin(n * .2), py + 8 * Math.cos(n * .2)); steps(1); n++; } ev('pointerup', 7, 0, 0); steps(30); return +(n / 60).toFixed(2); };
+      { arm([0, 0, 0, 0, 0, 0], 1); draw(); const n0 = DIRT.n; raisePanel(); $('care-day').click();   /* 前一項收尾時養成是關的，按鈕要先刷新才按得動 */ steps(5); draw(); raisePanel(); const n1 = DIRT.n, p1 = raiseRead().dirtPct, txt = $('care-read2').textContent; $('care-day').click(); steps(5); draw(); const n2 = DIRT.n, p2 = raiseRead().dirtPct, pts = JSON.stringify(DIRT.pts); DIRT.key = ''; arm([1, 1, 1, 1, 1, 1], 1);
+        r.a = { n: [n0, n1, n2], p: [p1, p2], txt, same: JSON.stringify(DIRT.pts) === pts }; r.a.ok = r.a.n.join() === '0,3,6' && p1 === 50 && p2 === 100 && txt.startsWith('髒 50%') && r.a.same; }
+      { arm([1, 1, 1, 0, 0, 0], 2); const [x, y] = at(0); ev('pointerdown', 7, x, y); steps(3); ev('pointerup', 7, x, y); steps(90); const tap = RAISE.st.dirt[0]; const [x2, y2] = at(0); ev('pointerdown', 7, x2, y2); steps(120); const hold = RAISE.st.dirt[0]; ev('pointerup', 7, x2, y2); steps(30);
+        r.b = { tap: +tap.toFixed(3), hold: +hold.toFixed(3) }; r.b.ok = tap > .99 && hold > .99; }
+      { arm([1, 1, 1, 0, 0, 0], 3); raiseSave(); const sec = rub(0, 420), d = RAISE.st.dirt.map(v => +v.toFixed(3)); r.c = { sec, d, pct: raiseRead().dirtPct, sv: saved().dirt[0] }; r.c.ok = sec >= 1.8 && sec <= 3.5 && d[0] === 0 && d[1] > .99 && d[2] > .99 && r.c.pct === 33 && r.c.sv === 0;
+        const w0 = WASH.n; rub(1, 420); const [x, y] = at(2); ev('pointerdown', 7, x, y); let n = 0, shook = false; while (n < 420 && WASH.n === w0) { const [px, py] = at(2); ev('pointermove', 7, px + 14 * Math.sin(n * .2), py + 8 * Math.cos(n * .2)); steps(1); n++; } shook = t - CAREFX.shakeT < .1; ev('pointerup', 7, 0, 0); steps(30); draw();
+        r.d = { clean: WASH.n - w0, shook, left: RAISE.st.dirt.reduce((a, b) => a + b, 0), sv: saved().dirt.join(), n: DIRT.n }; r.d.ok = r.d.clean === 1 && shook && r.d.left < .001 && r.d.sv === '0,0,0,0,0,0' && r.d.n === 0; }
+      { arm([1, 1, 1, 0, 0, 0], 4); RAISE.on = 0; draw(); const n = DIRT.n; rub(0, 240); r.e = { n, d: +RAISE.st.dirt[0].toFixed(3) }; r.e.ok = n === 0 && r.e.d > .99; }
+      r.f = store.w.every(k => k === K) && store.w.length > 0 && ls() === ls0;
+      r.ok = r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok && r.f;
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
+    for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
+    Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, sk: 0, yawn: 0, abed: false, bulgeT: -9, shakeT: -9, look: null, icon: false }); WASH.cleanT = -9; raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
+    res.T112_wash = r; res.PASS.wash = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T113 養成版 B4「睏和哄睡」（.vibe/標準清單.md「養成版 組塊 B」）。場景同 T112。
+  //   a 不睏：輕輕摸 7 秒不會進養成的睡
+  //   b 睏：眼皮半閉、3 秒內打呵欠；摸 4 秒還沒睡、6 秒內睡著，記下幾點睡的並存檔；放手後繼續睡
+  //   c 睡 2 小時後重開：還在睡；切回來打招呼不會吵醒　d 睡滿 6 小時後重開：醒著、不睏
+  //   e 睡 3 小時被點醒：算醒來，記下睡了 3 小時、回復一半，存檔寫醒著　f 養成關著：沒有眼皮、呵欠、哄睡　g 只寫過 nienie.care、真的 localStorage 一個字都沒變
+  { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, R0 = { ...RAISE }, r = {}, K = 'nienie.care', H = CARE.HOUR, ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
+    const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+    const store = { d: {}, w: [], getItem(k) { return k in this.d ? this.d[k] : null; }, setItem(k, v) { this.w.push(k); this.d[k] = String(v); } }, saved = () => JSON.parse(store.d[K]);
+    try { let sys = 1e12; const boot = () => { RAISE.clock = CARE.makeClock(() => sys); raiseLoad(); }; RAISE.store = store; RAISE.noSave = false; RAISE.writable = true; RAISE.clock = CARE.makeClock(() => sys);
+      const arm = sd => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); foodReset(); Object.assign(CAREFX, { hk: 0, sk: 0, yawn: 0, abed: false, bulgeT: -9, shakeT: -9 }); const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(11300 + sd); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+        mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, wander: 0, morph: 0 }; setup(); impReset(); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; WANDER.next = 1e5; Object.assign(LULL, { g: 0, next: -1, at: -9, last: null }); steps(60); };
+      const tired = v => { RAISE.on = 1; RAISE.st = { ...CARE.fresh(RAISE.clock.now()), tired: v }; };
+      const stroke = max => { const [x, y] = scr(globalC.xc, globalC.yc), n0 = LULL.n; ev('pointerdown', 7, x, y); let at = -1; for (let i = 0; i < max; i++) { ev('pointermove', 7, x + 12 * Math.sin(i * .05), y + 4 * Math.cos(i * .05)); steps(1); if (at < 0 && LULL.n > n0) at = +(i / 60).toFixed(2); } ev('pointerup', 7, x, y); steps(180); return at; };
+      { tired(0); arm(1); const at = stroke(420); r.a = { at, nap: RAISE.st.nap, abed: CAREFX.abed }; r.a.ok = at < 0 && !RAISE.st.nap && !CAREFX.abed; }
+      { tired(.75); arm(2); const y0 = LULL.yawns; let yawn = 0; for (let i = 0; i < 180; i++) { steps(1); yawn = Math.max(yawn, CAREFX.yawn); } const sk = CAREFX.sk, at = stroke(420);
+        r.b = { sk: +sk.toFixed(2), yawn: +yawn.toFixed(2), yawns: LULL.yawns - y0, at, nap: RAISE.st.nap === RAISE.clock.now(), sv: saved().nap > 0, abed: CAREFX.abed, slp: SLP.on, k: +SLP.k.toFixed(2) }; r.b.ok = sk > .4 && yawn > .9 && r.b.yawns >= 1 && at > 4.5 && at < 6 && r.b.nap && r.b.sv && r.b.abed && r.b.slp && SLP.k > .8; }
+      { sys += 2 * H; boot(); arm(3); steps(30); const slp = SLP.on, k = SLP.k; greetArm(false); steps(60); r.c = { slp, k: +k.toFixed(2), still: SLP.on && CAREFX.abed && RAISE.st.nap > 0 }; r.c.ok = slp && k > .8 && r.c.still; }
+      { sys += 4.1 * H; boot(); arm(4); steps(30); const q = raiseRead(); r.d = { asleep: q.asleep, sleepy: q.sleepy, pct: q.tiredPct, slp: SLP.on, sk: CAREFX.sk, sv: saved().nap }; r.d.ok = !q.asleep && !q.sleepy && q.tiredPct < 5 && !SLP.on && CAREFX.sk === 0 && saved().nap === 0; }
+      { tired(1); arm(5); const at = stroke(420); sys += 3 * H; steps(5); impReset(); const [x, y] = scr(globalC.xc, globalC.yc); ev('pointerdown', 7, x, y); steps(3); ev('pointerup', 7, x, y); steps(60); const L = LULL.last;
+        r.e = { at, last: L && { h: +(L.ms / H).toFixed(2), gain: +L.gain.toFixed(2) }, nap: RAISE.st.nap, abed: CAREFX.abed, slp: SLP.on, tired: +RAISE.st.tired.toFixed(2), sv: saved().nap }; r.e.ok = at > 0 && !!L && Math.abs(L.ms - 3 * H) < 60e3 && Math.abs(L.gain - .5) < .01 && !RAISE.st.nap && !CAREFX.abed && !SLP.on && Math.abs(RAISE.st.tired - .5) < .01 && saved().nap === 0; }
+      { tired(1); RAISE.on = 0; arm(6); const n0 = LULL.n, y0 = LULL.yawns; steps(240); const at = stroke(420); r.f = { sk: CAREFX.sk, yawns: LULL.yawns - y0, n: LULL.n - n0, nap: RAISE.st.nap, read2: (raisePanel(), $('care-read2').textContent) }; r.f.ok = r.f.sk === 0 && r.f.yawns === 0 && r.f.n === 0 && r.f.nap === 0 && r.f.read2 === ''; }
+      r.g = store.w.every(k => k === K) && store.w.length > 0 && ls() === ls0;
+      r.ok = r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok && r.f.ok && r.g;
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
+    for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
+    Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, sk: 0, yawn: 0, abed: false, bulgeT: -9, shakeT: -9, look: null, icon: false }); Object.assign(LULL, { g: 0, next: -1, at: -9 }); raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
+    res.T113_lull = r; res.PASS.lull = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
     const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, pinchPuff: 0, heldBump: 0, catAsk: 0, hitJig: 0, rubArc: 0, peekaboo: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
