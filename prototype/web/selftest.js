@@ -63,6 +63,7 @@
   // v2.34 熟留下來：測試不准碰使用者存的熟（chooseSlime、切背景都會寫），跑完原樣還回去
   SLP.openT = -99;   // v2.61 C1：時鐘歸零的項目不算「剛打開」（剛打開 40 秒不睡），不然量打盹的 T55 到 T57 等不到
   Object.assign(GREET, { st: '', until: -9, at: -9 }); EYE.user = -9; BRAIN.seed = 20261114;   // v2.61 C4：開頁面時的「先看你」把眼睛看哪裡排到第 3 秒左右、大腦的亂數起點也是真的亂數；時鐘歸零後每一項的頭幾秒眼睛都在看你、少抽亂數，後面整串手抖錯開（11-25：開關全關也紅 v226、v252，就是這個）
+  RAISE.noSave = true;   // 養成 A2：測試不准碰使用者養的那隻（nienie.care）
   IMPSV.noSave = true; const IMP0 = { tr: IMP.tr, w: IMP.w }, IMPS0 = JSON.stringify(IMPS);
   const realRandom0 = Math.random, sfxFrame0 = SFX && SFX.frame;
   if (SFX) SFX.frame = (...a) => { const r = Math.random; Math.random = realRandom0; try { return sfxFrame0.apply(SFX, a); } finally { Math.random = r; } };
@@ -3353,6 +3354,31 @@
     for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
     Object.assign(RAISE, R0); raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
     res.T109_belly = r; res.PASS.belly = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T110 養成版 A2「養成存檔」（care-save.js 接進網頁；.vibe/標準清單.md「養成版 片 A2」）。按面板上真的按鈕，時鐘和存放處都換成假的，「重開」＝換一個新時鐘再讀一次存檔。
+  //   a 第一次開 100% 而且馬上有一筆存檔；快轉 8 小時 33%；重開還是 33%；真的再過 3 小時重開 8%　b 關掉 3 小時再開 75%、再關 3 天 0%　c 回到吃飽 100%，重開還是 100%
+  //   d 總開關關掉重開還是關，關著 20 小時不算，打開、重開都還是 33%　e 壞資料六種都不當掉、數字在範圍內，亂碼那種留備份、下一次開就正常　f 比這版新的存檔：讀得到 40%，按什麼都不寫回去
+  //   g 存放處讀寫都丟例外：不當掉　h noSave 時不寫　i 關頁（pagehide）會存　j 假存放處裡只寫過自己那兩格、旁邊的熟度一個字沒變；真的 localStorage 一個字都沒變
+  { const R0 = { ...RAISE }, r = {}, K = 'nienie.care', H = CARE.HOUR, ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
+    const txt = () => $('care-read').textContent, note = () => $('care-note').textContent, all = [];
+    const mk = init => { const d = { 'nienie.imp': 'KEEP', ...init }, w = [], o = { d, w, getItem: k => (k in d ? d[k] : null), setItem: (k, v) => { w.push(k); d[k] = String(v); } }; all.push(o); return o; };
+    try { let sys = 1e12; const boot = S => { RAISE.store = S; RAISE.clock = CARE.makeClock(() => sys); RAISE.noSave = false; raiseLoad(); raisePanel(); return txt(); };
+      const A = mk({}); r.a = [boot(A)]; r.a0 = !!A.d[K] && JSON.parse(A.d[K]).v === 1; $('care-skip').click(); r.a.push(txt()); r.a.push(boot(A)); sys += 3 * H; r.a.push(boot(A));
+      const B = mk({}); boot(B); sys += 3 * H; r.b = [boot(B)]; sys += 72 * H; r.b.push(boot(B));
+      $('care-full').click(); r.c = [txt(), boot(B)];
+      $('care-skip').click(); $('care-on').click(); r.d = [boot(B)]; sys += 20 * H; r.d.push(boot(B)); r.dDis = $('care-full').disabled && $('care-skip').disabled; $('care-on').click(); r.d.push(txt()); r.d.push(boot(B));
+      r.e = []; let X = null; for (const raw of ['X', '{', '[]', '{"v":1,"full":"abc","t":"q"}', '{"v":1,"full":-5}', '{"v":1,"full":99}']) { const S = mk({ [K]: raw }); if (raw === 'X') X = S; r.e.push(boot(S)); if (raw === 'X') r.eNote = note() !== ''; }
+      r.eBak = X.d[K + '.bad'] === 'X'; r.e2 = boot(X); r.eNote2 = note() === '';
+      const rawN = '{"v":2,"full":0.4,"t":' + sys + ',"dirt":0.7,"on":1}', F = mk({ [K]: rawN }); r.f = [boot(F)]; r.fNote = note() !== ''; $('care-skip').click(); $('care-full').click(); $('care-on').click(); $('care-on').click(); dispatchEvent(new Event('pagehide')); r.fKeep = F.d[K] === rawN && F.w.length === 0;
+      const G = { getItem() { throw new Error('no'); }, setItem() { throw new Error('full'); } }; r.g = [boot(G)]; $('care-skip').click(); r.g.push(txt()); $('care-on').click(); $('care-on').click(); dispatchEvent(new Event('pagehide'));
+      const N = mk({}); boot(N); RAISE.noSave = true; const n0 = N.d[K]; $('care-skip').click(); $('care-full').click(); dispatchEvent(new Event('pagehide')); r.h = N.d[K] === n0;
+      const P = mk({}); boot(P); RAISE.st = { v: 1, full: .5, t: RAISE.clock.now() }; dispatchEvent(new Event('pagehide')); r.i = JSON.parse(P.d[K]).full === .5;
+      r.j = all.every(o => o.d['nienie.imp'] === 'KEEP' && o.w.every(k => k === K || k === K + '.bad')) && ls() === ls0;
+      r.ok = r.a.join() === '肚子 100%,肚子 33%　餓,肚子 33%　餓,肚子 8%　餓' && r.a0 && r.b.join() === '肚子 75%,肚子 0%　很餓' && r.c.join() === '肚子 100%,肚子 100%'
+        && r.d.join() === '養成關閉,養成關閉,肚子 33%　餓,肚子 33%　餓' && r.dDis && r.e.join() === '肚子 100%,肚子 100%,肚子 100%,肚子 100%,肚子 0%　很餓,肚子 100%' && r.eNote && r.eBak && r.e2 === '肚子 100%' && r.eNote2
+        && r.f.join() === '肚子 40%　餓' && r.fNote && r.fKeep && r.g.join() === '肚子 100%,肚子 33%　餓' && r.h && r.i && r.j;
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
+    Object.assign(RAISE, R0); raisePanel();
+    res.T110_caresave = r; res.PASS.caresave = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
     const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, pinchPuff: 0, heldBump: 0, catAsk: 0, hitJig: 0, rubArc: 0, peekaboo: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
@@ -3365,6 +3391,7 @@
   for (const k in IMPS) delete IMPS[k]; Object.assign(IMPS, JSON.parse(IMPS0)); IMP.tr = IMP0.tr; IMP.w = IMP0.w; IMPD.tr = IMP.tr; IMPD.w = IMP.w; IMPSV.noSave = false;   // v2.34：熟還回去
   if (SFX) SFX.frame = sfxFrame0;
   WALK.noSave = false; walkLoad();
+  RAISE.noSave = false;
   restoreClock(clock00); ({ specialUntil, releaseCount, nextSpecial } = misc00); BR.phase = misc00.ph; BR.tlPrev = misc00.tl;
   Math.random = realRandom;   // 跑完把真的亂數還給 app
   sfxPlay = origPlay; window.requestAnimationFrame = realRAF; requestAnimationFrame(frame);
