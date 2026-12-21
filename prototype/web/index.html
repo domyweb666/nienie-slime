@@ -642,7 +642,7 @@ let tLife=0,releaseCount=0,nextSpecial=0,specialUntil=-1;   // 候選 19 的活�
 const WANDER={dx:0,dy:0,sx:0,sy:0,p:0,T:1,vx:0,vy:0,next:3,moving:false};
 // 養成版 A3 到 A5：養成那一層（檔尾的 RAISE、FOOD）只透過這個物件碰前面的程式。hk 餓的樣子 0 到 1（0 時下面每個接點都乘 1，跟 v2.68 逐點相同）；bulgeT 吞下去鼓一下；
 // look 眼睛要看的地方 [x,y]；down、release、step、draw 由養成那一層掛上來，養成關著時全部不作用
-const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null};
+const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑
 const PINCH={a:-1,b:-1,d0:1,next:.6};   // 第 24 條 兩指捏：起始距離與下一個 squish 門檻
 const BR={phase:0,tlPrev:0,amp:1,wave:0,deepAt:-99,grabStart:-1,jw:0,lift:0};   // jw：水母收縮量 0..1；lift：收縮推上去的高度（點）
 // 偽足（2026-11-01 多米：觸手會收回去，又從上面長出來；形變自由度很大、沒有固定形狀）：
@@ -4225,7 +4225,7 @@ function coreSoft(){if(CORE.sn!==N){CORE.sn=N;CORE.soft=fxInner(.42,.3,14)}const
   else for(const i of L){const q=g.createRadialGradient(X[i],Y[i],0,X[i],Y[i],rr+bl*2);q.addColorStop(0,'rgba(96,84,92,.35)');q.addColorStop(1,'rgba(96,84,92,0)');g.fillStyle=q;g.beginPath();g.arc(X[i],Y[i],rr+bl*2,0,Math.PI*2);g.fill()}   // 舊的 Safari 沒有 filter：退回漸層
   ctx.save();ctx.globalAlpha*=.3;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(c,x0,y0,w/k,h/k);ctx.restore()}
 function fxBlob(x,y,rr,c,a){const g=ctx.createRadialGradient(x,y,0,x,y,rr);g.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},${a})`);g.addColorStop(.55,`rgba(${c[0]},${c[1]},${c[2]},${a*.5})`);g.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,rr,0,Math.PI*2);ctx.fill()}
-function drawFx(P){const f=FX();if(f===FX0)return;ctx.save();fxClip(P);
+function drawFx(P){if(CAREFX.paint)CAREFX.paint(P);const f=FX();if(f===FX0)return;ctx.save();fxClip(P);
   if(f.purple)for(const s of STAIN)if(s.i<N)fxBlob(X[s.i],Y[s.i],R*s.r,f.purple,.78*s.k);
   if(f.core){if(mat.coreSoft>=.5)coreSoft();else{if(CORE.n!==N){CORE.n=N;CORE.list=fxInner(.4,.44,22)}for(const i of CORE.list)fxBlob(X[i],Y[i],R*.34,f.core,.1)}}   // 二十來顆淡的疊起來才是均勻的一團；顆數少、每顆濃，看起來像髒污
   if(f.pearls)for(const p of PEARL.list){const rr=R*.1;ctx.beginPath();ctx.arc(p.x,p.y,rr,0,Math.PI*2);ctx.fillStyle='rgba(43,27,20,.92)';ctx.fill();ctx.beginPath();ctx.arc(p.x-rr*.22,p.y-rr*.22,rr*.52,0,Math.PI*2);ctx.fillStyle='rgba(98,64,46,.5)';ctx.fill()}   // 不打白色亮點（多米 11-22），用淺一階的褐色做出圓的感覺
@@ -4342,7 +4342,7 @@ function draw(){
     ctx.transform(1+k*ux*ux+k2*uy*uy,(k-k2)*ux*uy,(k-k2)*ux*uy,1+k*uy*uy+k2*ux*ux,0,0)}
   ctx.beginPath();ctx.ellipse(0,0,R*.17,R*.085,ang-.5,0,Math.PI*2);ctx.fill();
   ctx.beginPath();ctx.arc(Math.cos(ang-.2)*R*.26,Math.sin(ang-.2)*R*.26,R*.035,0,Math.PI*2);ctx.fill();ctx.restore();
-  drawGlitter(P);drawEyes(col);   // v2.23 眼睛畫在身體裡、描邊之前；v2.31 亮粉在眼睛底下
+  if(CAREFX.paint)CAREFX.paint(P);drawGlitter(P);drawEyes(col);   // v2.23 眼睛畫在身體裡、描邊之前；v2.31 亮粉在眼睛底下
   ctx.restore();
   // 描邊
   if(mat.inkVar>0){ctx.fillStyle=col('--line');inkBand(P,Math.max(4,R*.034)/CAM.z);ctx.fill()}   // 候選 34：描邊粗細隨壓縮
@@ -4580,6 +4580,28 @@ CAREFX.draw=()=>{if(!foodLive())return;const it=FOOD.it,[tx,ty]=foodTray(),v=vie
   else if(it.st==='eat'){const e=Math.min(1,u/.35);foodBerry(it.x,it.y,rad*(1-.75*e),1-.5*e,it.rot)}
   else if(it.st!=='gone'){if(it.st==='rest'||it.st==='sniff'){ctx.fillStyle='rgba(120,70,40,.2)';ctx.beginPath();ctx.ellipse(it.x,SILL.g.fl+1,rad*.9,rad*.22,0,0,7);ctx.fill()}foodBerry(it.x,it.y,rad*(it.st==='held'?1.12:1),1,it.rot)}
   ctx.restore()};
+/* 養成版 B2 到 B4：髒斑、揉乾淨、睏和哄睡（.vibe/標準清單.md「養成版 組塊 B」）。跟上面食物那一層一樣，只在窗台場景、養成開著時作用（foodLive）。
+   B2 髒斑：6 塊，位置用這隻的種子決定（自己的亂數，不抽 Math.random），綁在身體粒子上，身體變形它跟著變。每一塊多濃是 RAISE.st.dirt 的那一格。 */
+const DIRT={key:'',pts:[],n:0};
+const DIRTK={spot:[[-.46,.24],[.44,.36],[.14,-.5],[-.16,.5],[.56,-.14],[-.5,-.3]],jit:.07,r:.2,col:[118,88,56],dull:[104,92,78]};
+function dirtPick(){const key=SLIMES[SLIME].id+':'+N;if(DIRT.key===key)return;DIRT.key=key;
+  let s=(SLIMES[SLIME].seed*2654435761+97)>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let a=Math.imul(s^(s>>>15),1|s);a^=a+Math.imul(a^(a>>>7),61|a);return((a^(a>>>14))>>>0)/4294967296};
+  const near=(x,y)=>{let bi=0,bd=1e18;for(let i=0;i<N;i++){if(TID[i]>=0)continue;const d=(Q0X[i]-x)**2+(Q0Y[i]-y)**2;if(d<bd){bd=d;bi=i}}return bi};
+  DIRT.pts=DIRTK.spot.map(([u,v])=>{const x=R*(u+DIRTK.jit*(2*rnd()-1)),y=R*(v+DIRTK.jit*(2*rnd()-1)),a=rnd()*6.283;return[near(x,y),near(x+R*.13*Math.cos(a),y+R*.13*Math.sin(a)),near(x+R*.12*Math.cos(a+2.4),y+R*.12*Math.sin(a+2.4))]})}
+CAREFX.paint=P=>{DIRT.n=0;if(!foodLive())return;const d=RAISE.st.dirt;if(!d||DIRT.pts.length!==d.length)return;
+  let sum=0;for(const v of d)sum+=v;const avg=sum/d.length;
+  if(!d.some(v=>v>=.05))return;
+  ctx.save();fxClip(P);
+  // 整隻蒙一層灰灰的：越髒越暗，洗掉就亮回來
+  ctx.globalAlpha=.16*avg;ctx.fillStyle=`rgb(${DIRTK.dull.join()})`;jelPath(ctx,P);ctx.fill();ctx.globalAlpha=1;
+  const c=DIRTK.col;
+  d.forEach((v,k)=>{if(v<.05)return;const p=DIRT.pts[k];if(p[0]>=N||p[1]>=N||p[2]>=N)return;DIRT.n++;
+    const r=R*DIRTK.r*(.8+.2*v);
+    fxBlob(X[p[0]],Y[p[0]],r,c,.85*v);fxBlob(X[p[1]],Y[p[1]],r*.66,c,.7*v);fxBlob(X[p[2]],Y[p[2]],r*.5,c,.7*v);
+    ctx.fillStyle=`rgba(${c[0]-30},${c[1]-26},${c[2]-18},${.55*v})`;
+    for(const [i,j,q,w] of [[p[0],p[1],.45,.2],[p[0],p[2],.7,.14],[p[1],p[2],.3,.17],[p[0],p[1],1.25,.11]]){ctx.beginPath();ctx.arc(X[i]+(X[j]-X[i])*q,Y[i]+(Y[j]-Y[i])*q,r*w,0,6.2832);ctx.fill()}});
+  ctx.restore()};
+{const s0=CAREFX.step;CAREFX.step=dt=>{s0(dt);if(foodLive())dirtPick()}}
 </script>
 </body>
 </html>
