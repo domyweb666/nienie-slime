@@ -3506,6 +3506,33 @@
     Storage.prototype.setItem = set0; for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
     Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, bulgeT: -9, look: null, icon: false, smileT: -9 }); famOff(); Object.assign(FAM, { boot: true, fired: 0, before: null }); raisePanel(); famPanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); IMP.tr = tr0; IMPD.tr = tr0; restoreClock(clock);
     res.T120_familiar = r; res.PASS.familiar = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T121 養成版 C1「生病的規則」（.vibe/標準清單.md「養成版 片 C1」）。窗台、白天、芋圓、真正的預設，60 Hz，時鐘和存放處是假的；熟度那一格的寫入在這裡攔下來記著，不真的寫。
+  //   a 剛開健康 100%；按「快轉 3 天」：生病、存檔有生病時間　b 熟度 80% 掉到 76%，寫熟度之前養成存檔已經有舊值備份；放到很久掉到 40% 就停
+  //   c 養成關：不扣、不寫熟度、面板沒有健康　d 按「回到吃飽」：健康 100%，舊值備份還在　e 真的 localStorage 一個字都沒變
+  { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, R0 = { ...RAISE }, r = {}, tr0 = IMP.tr, ns0 = IMPSV.noSave, imps0 = JSON.stringify(IMPS), last0 = IMPSV.last, K = 'nienie.care', ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
+    const set0 = Storage.prototype.setItem, seq = [];
+    const store = { d: {}, getItem(k) { return k in this.d ? this.d[k] : null; }, setItem(k, v) { seq.push([k, String(v)]); this.d[k] = String(v); } }, saved = () => JSON.parse(store.d[K]);
+    try { let sys = 1e12; RAISE.clock = CARE.makeClock(() => sys); RAISE.store = store; RAISE.noSave = false; RAISE.writable = true;
+      Storage.prototype.setItem = function (k, v) { seq.push([k, String(v)]); };
+      const arm = sd => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); RAISE.on = 1; RAISE.st = CARE.fresh(RAISE.clock.now()); foodReset(); Object.assign(CAREFX, { hk: 0, sk: 0, yawn: 0, abed: false, bulgeT: -9, shakeT: -9, sick: 0 }); const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(12100 + sd); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+        mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, wander: 0, morph: 0 }; setup(); impReset(); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; WANDER.next = 1e5; steps(60); };
+      const read2 = () => { raisePanel(); return $('care-read2').textContent; };
+      { arm(1); IMP.tr = .8; IMPD.tr = .8; IMPSV.noSave = false; IMPSV.last = ''; const t0 = read2(); seq.length = 0; $('care-3day').click(); const t1 = read2(), at = saved().sickAt; steps(30);
+        r.a = { t0, t1, sickAt: at > 0, fam: +IMP.tr.toFixed(3) }; r.a.ok = t0.endsWith('健康 100%') && t1.endsWith('健康 0%　生病了') && at > 0;
+        const iImp = seq.findIndex(q => q[0] === 'nienie.imp'), before = seq.slice(0, iImp).filter(q => q[0] === K).pop();
+        r.b = { tr: +IMP.tr.toFixed(3), bak: saved().trBak.taro, backedFirst: !!before && JSON.parse(before[1]).trBak.taro === .8, imp: iImp >= 0 ? JSON.parse(seq.filter(q => q[0] === 'nienie.imp').pop()[1]).tr.taro : null };
+        sys += 40 * 24 * CARE.HOUR; steps(30); r.b.floor = +IMP.tr.toFixed(3); sys += 40 * 24 * CARE.HOUR; steps(30); r.b.floor2 = +IMP.tr.toFixed(3);
+        r.b.ok = r.b.tr === .76 && r.b.bak === .8 && r.b.backedFirst && r.b.imp === .76 && r.b.floor === .4 && r.b.floor2 === .4; }
+      { arm(2); IMP.tr = .8; IMPD.tr = .8; RAISE.st = { ...CARE.fresh(RAISE.clock.now() - 96 * CARE.HOUR) }; RAISE.on = 0; seq.length = 0; steps(120); const txt = read2();
+        r.c = { tr: IMP.tr, txt, imp: seq.filter(q => q[0] === 'nienie.imp').length }; r.c.ok = IMP.tr === .8 && txt === '' && r.c.imp === 0 && $('care-3day').disabled; }
+      { arm(3); IMP.tr = .8; IMPD.tr = .8; read2(); $('care-3day').click(); steps(30); $('care-full').click(); steps(30); const q = raiseRead(); r.d = { txt: read2(), dropped: +IMP.tr.toFixed(3), sick: q.sick, bak: saved().trBak.taro, sv: saved().sickAt }; r.d.ok = r.d.txt.endsWith('健康 100%') && r.d.dropped === .76 && !q.sick && r.d.bak === .8 && r.d.sv === 0; }
+      r.ok = r.a.ok && r.b.ok && r.c.ok && r.d.ok;
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
+    Storage.prototype.setItem = set0; IMPSV.noSave = ns0; IMPSV.last = last0; for (const k in IMPS) delete IMPS[k]; Object.assign(IMPS, JSON.parse(imps0));
+    for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
+    r.e = ls() === ls0; r.ok = r.ok && r.e;
+    Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, sk: 0, yawn: 0, abed: false, bulgeT: -9, shakeT: -9, sick: 0, look: null, icon: false }); SICK.was = false; raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); IMP.tr = tr0; IMPD.tr = tr0; restoreClock(clock);
+    res.T121_sick = r; res.PASS.sick = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
     const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, pinchPuff: 0, heldBump: 0, catAsk: 0, hitJig: 0, rubArc: 0, peekaboo: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0

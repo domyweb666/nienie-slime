@@ -242,6 +242,103 @@ test('髒和睏的壞資料、壞時間：不當掉，數字在範圍內', funct
   });
 });
 
+// ---- C1 健康 ----
+var M = 60e3;
+function full3() { return after(72); }
+// 生病的那一刻起照顧好：餵一口、洗乾淨、哄睡
+function nurse(s, at) { s = CARE.feed(s, at).st; s = CARE.wash(s, at, -1).st; return CARE.sleep(s, at).st; }
+
+test('健康：剛裝好健康 100%；放 47 小時 59 分不生病，48 小時（肚子 12 小時見底再放 36 小時）生病', function () {
+  assert.strictEqual(CARE.read(CARE.fresh(T0)).healthPct, 100); assert.strictEqual(CARE.isSick(CARE.fresh(T0)), false);
+  assert.strictEqual(CARE.isSick(CARE.advance(CARE.fresh(T0), T0 + 48 * H - M)), false);
+  var s = after(48); assert.strictEqual(CARE.isSick(s), true); assert.strictEqual(s.sickAt, T0 + 48 * H); assert.strictEqual(CARE.read(s).healthPct, 0); assert.strictEqual(CARE.read(s).sickK, 1);
+});
+
+test('髒到滿再放 36 小時也生病：肚子一直有人餵，84 小時生病', function () {
+  var s = CARE.fresh(T0);
+  for (var h = 5; h <= 80; h += 5) { s = CARE.feed(s, T0 + h * H).st; assert.strictEqual(s.sickAt, 0, h + ' 小時'); }
+  assert.strictEqual(s.filthAt, T0 + 48 * H);
+  assert.strictEqual(CARE.advance(s, T0 + 84 * H - M).sickAt, 0);
+  assert.strictEqual(CARE.advance(s, T0 + 84 * H).sickAt, T0 + 84 * H);
+});
+
+test('見底之後餵一口、洗掉一塊，36 小時重新算', function () {
+  var s = CARE.wash(CARE.feed(after(47), T0 + 47 * H).st, T0 + 47 * H, 0, 1).st;
+  assert.strictEqual(s.starveAt, 0); assert.strictEqual(s.filthAt, 0); assert.strictEqual(CARE.advance(s, T0 + 49 * H).sickAt, 0);
+});
+
+test('離開 3 天：一次補算跟一分鐘一分鐘走一樣', function () {
+  var once = full3(), s = CARE.fresh(T0);
+  for (var i = 1; i <= 72 * 60; i++) s = CARE.advance(s, T0 + i * M);
+  assert.strictEqual(once.sickAt, T0 + 48 * H); assert.strictEqual(s.sickAt, once.sickAt); assert.strictEqual(once.wellAt, 0);
+});
+
+test('好起來：餵、洗、哄睡之後撐滿 3 分鐘回到健康；2 分 59 秒還沒好', function () {
+  var at = T0 + 72 * H, s = nurse(full3(), at);
+  assert.strictEqual(s.wellAt, at); assert.strictEqual(CARE.read(s).healing, true);
+  var mid = CARE.read(CARE.advance(s, at + 90e3)); near(mid.healK, 0.5); assert.strictEqual(mid.healthPct, 50); near(mid.sickK, 0.5);
+  assert.strictEqual(CARE.isSick(CARE.advance(s, at + 3 * M - 1000)), true);
+  var ok = CARE.advance(s, at + 3 * M);
+  assert.strictEqual(ok.sickAt, 0); assert.strictEqual(ok.wellAt, 0); assert.strictEqual(ok.soothed, 0); assert.strictEqual(CARE.read(ok).healthPct, 100);
+});
+
+test('只做兩樣不會好：沒餵、沒洗、沒哄睡各一', function () {
+  var at = T0 + 72 * H, s = full3();
+  [CARE.sleep(CARE.wash(s, at, -1).st, at).st, CARE.sleep(CARE.feed(s, at).st, at).st, CARE.wash(CARE.feed(s, at).st, at, -1).st].forEach(function (x, i) {
+    assert.strictEqual(x.wellAt, 0, '第 ' + i + ' 種'); assert.strictEqual(CARE.isSick(CARE.advance(x, at + 10 * M)), true);
+  });
+});
+
+test('生病時哄睡過，之後點醒牠不會重新算', function () {
+  var at = T0 + 72 * H, s = nurse(full3(), at), w = CARE.wake(s, at + M).st;
+  assert.strictEqual(w.wellAt, at); assert.strictEqual(CARE.isSick(CARE.advance(w, at + 3 * M)), false);
+});
+
+test('照顧完關掉很久：有好起來，之後又放太久會再生病', function () {
+  var at = T0 + 72 * H, s = nurse(full3(), at);
+  var a = CARE.advance(s, at + 10 * M); assert.strictEqual(a.sickAt, 0);
+  var b = CARE.advance(s, at + 100 * H); assert.ok(b.sickAt > at + 40 * H, '是新的一次'); assert.strictEqual(b.sickTr, -1); assert.strictEqual(b.shed, 0);
+});
+
+test('時間倒退當作沒過：生病多久、好轉到哪都不變', function () {
+  var at = T0 + 72 * H, s = CARE.advance(nurse(full3(), at), at + M), r = CARE.advance(s, T0);
+  assert.strictEqual(r.t - r.sickAt, s.t - s.sickAt); assert.strictEqual(r.t - r.wellAt, M); near(CARE.read(r).healK, 1 / 3);
+});
+
+test('熟度：第一次扣之前備份舊值；一天 5%，最多掉到一半', function () {
+  var at = T0 + 48 * H, a = CARE.toll(CARE.fresh(T0), at, 'taro', 0.8);
+  assert.strictEqual(a.tr, 0.8); assert.strictEqual(a.st.sickTr, 0.8); assert.strictEqual(a.st.trBak.taro, 0.8);
+  var b = CARE.toll(a.st, at + 24 * H, 'taro', 0.8); near(b.tr, 0.76); near(b.st.shed, 0.04);
+  assert.strictEqual(CARE.toll(b.st, at + 24 * H, 'taro', b.tr).tr, b.tr, '同一刻不重複扣');
+  var c = CARE.toll(b.st, at + 1000 * H, 'taro', b.tr); near(c.tr, 0.4); near(CARE.toll(c.st, at + 5000 * H, 'taro', c.tr).tr, 0.4);
+});
+
+test('熟度：離開很久一次補算；健康不扣；別隻不扣；低於底的不再扣', function () {
+  near(CARE.toll(CARE.fresh(T0), T0 + 72 * H, 'taro', 0.8).tr, 0.76);
+  near(CARE.toll(CARE.fresh(T0), T0 + 1000 * H, 'taro', 0.8).tr, 0.4);
+  var h = CARE.toll(CARE.fresh(T0), T0 + H, 'taro', 0.8); assert.strictEqual(h.tr, 0.8); assert.strictEqual(h.st.sickTr, -1); assert.deepStrictEqual(h.st.trBak, {});
+  var a = CARE.toll(CARE.fresh(T0), T0 + 48 * H, 'taro', 0.8);
+  assert.strictEqual(CARE.toll(a.st, T0 + 96 * H, 'mochi', 0.6).tr, 0.6);
+  assert.strictEqual(CARE.toll(a.st, T0 + 96 * H, 'taro', 0.1).tr, 0.1);
+});
+
+test('熟度：第二次生病用新的起點，舊值備份保留第一次的', function () {
+  var a = CARE.toll(CARE.fresh(T0), T0 + 72 * H, 'taro', 0.8), at = T0 + 72 * H;
+  var ok = CARE.advance(nurse(a.st, at), at + 3 * M); assert.strictEqual(ok.sickTr, -1);
+  var b = CARE.toll(ok, at + 100 * H, 'taro', a.tr); assert.strictEqual(b.st.sickTr, a.tr); assert.strictEqual(b.st.trBak.taro, 0.8);
+});
+
+test('健康欄位是壞資料：夾回範圍、不當掉', function () {
+  [{ sickAt: 'x', wellAt: -5, starveAt: NaN, filthAt: 1e99, sickTr: 'a', shed: 9, sickPet: 5, trBak: 'x', soothed: 'yes' },
+    { sickAt: 1e99, wellAt: 1e99, sickTr: 7, shed: -1, trBak: { taro: 'x', '<b>': 1, ok: 3 } }, { trBak: [] }].forEach(function (raw) {
+    var x = Object.assign({ v: 1, full: 1, t: T0 }, raw), s;
+    assert.doesNotThrow(function () { s = CARE.advance(x, T0 + H); CARE.toll(x, T0 + H, 'taro', 0.5); CARE.toll(x, T0, null, NaN); });
+    ['starveAt', 'filthAt', 'sickAt', 'wellAt'].forEach(function (k) { assert.ok(s[k] >= 0 && s[k] <= s.t, k); });
+    assert.ok(s.shed >= 0 && s.shed <= 1 && s.sickTr >= -1 && s.sickTr <= 1);
+    Object.keys(s.trBak).forEach(function (k) { assert.ok(s.trBak[k] >= 0 && s.trBak[k] <= 1); });
+  });
+});
+
 tests.forEach(function (t) {
   try { t[1](); } catch (e) { failed++; console.log('FAIL ' + t[0] + '\n     ' + (e && e.message)); }
 });

@@ -20,7 +20,12 @@
   // 揉掉哪一塊就扣哪一塊，之後再髒也是先補那一塊。超過 dirtyAt 算明顯髒。
   // 睏：tired 0 到 1，醒著 tiredHours 小時走到 1，超過 sleepyAt 算睏（20×0.7＝睡醒後 14 小時）。
   // nap 是睡著那一刻的時間（0 表示醒著）。睡著時 sleepHours 小時可以把 1 降到 0；睡滿就歸零、自己醒，剩下的時間照醒著算。
-  var K = { fullHours: 12, hungryAt: 0.5, eatBelow: 0.75, bite: 0.6, dirtHours: 48, dirtyAt: 0.5, tiredHours: 20, sleepyAt: 0.7, sleepHours: 6 };
+  //
+  // 健康（C1）：肚子到 0 或髒到滿（六塊全滿）之後再放 sickHours 小時就生病；兩個沙漏各記各的「見底時間」，離開見底就歸零。
+  // 好起來：不餓、不髒、不睏（睡著、或這次生病裡哄睡過也算）連續 healMinutes 分鐘。中途又不及格就重新算。
+  // 熟度：生病期間每過一天扣生病前的 trDrop，最多扣到剩 trFloor；熟度本身不在這裡，由呼叫的人把現在的值傳進 toll()。
+  var K = { fullHours: 12, hungryAt: 0.5, eatBelow: 0.75, bite: 0.6, dirtHours: 48, dirtyAt: 0.5, tiredHours: 20, sleepyAt: 0.7, sleepHours: 6,
+    sickHours: 36, healMinutes: 3, trDrop: 0.05, trFloor: 0.5 };
   var SPOTS = 6;
 
   function num(x, fallback) { return typeof x === 'number' && isFinite(x) ? x : fallback; }
@@ -30,7 +35,8 @@
     var eb = num(k && k.eatBelow, K.eatBelow), bt = num(k && k.bite, K.bite);
     var pos = function (name) { var x = num(k && k[name], K[name]); return x > 0 ? x : K[name]; };
     return { fullHours: fh > 0 ? fh : K.fullHours, hungryAt: clamp01(ha), eatBelow: clamp01(eb), bite: bt > 0 ? clamp01(bt) : K.bite,
-      dirtHours: pos('dirtHours'), dirtyAt: clamp01(num(k && k.dirtyAt, K.dirtyAt)), tiredHours: pos('tiredHours'), sleepyAt: clamp01(num(k && k.sleepyAt, K.sleepyAt)), sleepHours: pos('sleepHours') };
+      dirtHours: pos('dirtHours'), dirtyAt: clamp01(num(k && k.dirtyAt, K.dirtyAt)), tiredHours: pos('tiredHours'), sleepyAt: clamp01(num(k && k.sleepyAt, K.sleepyAt)), sleepHours: pos('sleepHours'),
+      sickHours: pos('sickHours'), healMinutes: pos('healMinutes'), trDrop: clamp01(num(k && k.trDrop, K.trDrop)), trFloor: clamp01(num(k && k.trFloor, K.trFloor)) };
   }
 
   // 斑的陣列：永遠回一份新的、長度剛好 SPOTS、每個在 0 到 1。
@@ -39,24 +45,74 @@
     for (var i = 0; i < SPOTS; i++) out.push(clamp01(num(Array.isArray(a) ? a[i] : 0, 0)));
     return out;
   }
+  // 寵物代號 → 第一次動牠的熟度之前的舊值。只收 0 到 1 的數字，最多 20 筆。
+  function backups(o) {
+    var out = {}, n = 0;
+    if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(function (key) {
+      if (n < 20 && /^[a-z0-9_-]{1,24}$/i.test(key) && typeof o[key] === 'number' && isFinite(o[key])) { out[key] = clamp01(o[key]); n++; }
+    });
+    return out;
+  }
+  // 健康那幾格。starveAt／filthAt 肚子、髒度見底的時刻；sickAt 生病的時刻；wellAt 開始及格的時刻（都是 0 表示沒有）；
+  // soothed 這次生病哄睡過；sickPet／sickTr 生病前是哪一隻、熟度多少（-1 還沒記）；shed 這次已經扣掉多少熟度；trBak 舊值備份。
+  function healthy() { return { starveAt: 0, filthAt: 0, sickAt: 0, wellAt: 0, soothed: 0, sickPet: '', sickTr: -1, shed: 0, trBak: {} }; }
   // 組一個狀態
-  function make(full, t, dirt, tired, nap) { return { v: 1, full: full, t: t, dirt: dirt, tired: tired, nap: nap }; }
+  function make(full, t, dirt, tired, nap, health) {
+    var h = health || healthy();
+    return { v: 1, full: full, t: t, dirt: dirt, tired: tired, nap: nap, starveAt: h.starveAt, filthAt: h.filthAt, sickAt: h.sickAt, wellAt: h.wellAt,
+      soothed: h.soothed, sickPet: h.sickPet, sickTr: h.sickTr, shed: h.shed, trBak: h.trBak };
+  }
 
-  // 剛裝好：吃飽、乾淨、不睏、醒著。
+  // 剛裝好：吃飽、乾淨、不睏、醒著、健康。
   function fresh(now) { return make(1, num(now, 0), spots(), 0, 0); }
 
   // 把任何讀進來的東西變成合法的狀態：缺的、不是數字的用預設值，數字夾在範圍內。
   function sane(raw, now) {
     var n = num(now, 0), s = raw && typeof raw === 'object' ? raw : {};
     var t = num(s.t, n), nap = num(s.nap, 0);
-    return make(clamp01(num(s.full, 1)), t, spots(s.dirt), clamp01(num(s.tired, 0)), nap > 0 ? Math.min(nap, t) : 0);
+    var when = function (x) { x = num(x, 0); return x > 0 ? Math.min(x, t) : 0; };
+    var sickTr = num(s.sickTr, -1);
+    return make(clamp01(num(s.full, 1)), t, spots(s.dirt), clamp01(num(s.tired, 0)), nap > 0 ? Math.min(nap, t) : 0,
+      { starveAt: when(s.starveAt), filthAt: when(s.filthAt), sickAt: when(s.sickAt), wellAt: when(s.wellAt), soothed: s.soothed ? 1 : 0,
+        sickPet: typeof s.sickPet === 'string' ? s.sickPet.slice(0, 24) : '', sickTr: sickTr >= 0 ? clamp01(sickTr) : -1, shed: clamp01(num(s.shed, 0)), trBak: backups(s.trBak) });
+  }
+
+  function dirtSum(s) { var x = 0; for (var i = 0; i < SPOTS; i++) x += s.dirt[i]; return x; }
+  // 現在顧得及不及格：不餓、不髒、不睏（睡著或哄睡過也算）。
+  function fine(s, kk) {
+    return s.full >= kk.hungryAt - 1e-9 && dirtSum(s) / SPOTS < kk.dirtyAt - 1e-9 && (s.nap > 0 || !!s.soothed || s.tired < kk.sleepyAt - 1e-9);
+  }
+  // 數字剛變過之後，把健康那幾格對齊（直接改傳進來的 s，呼叫的人給的都是新的一份）。
+  function settle(s, kk) {
+    var now = Math.max(1, s.t);
+    if (s.full > 1e-9) s.starveAt = 0; else if (!s.starveAt) s.starveAt = now;
+    if (dirtSum(s) < SPOTS - 1e-9) s.filthAt = 0; else if (!s.filthAt) s.filthAt = now;
+    if (!s.sickAt) {
+      var bottom = Math.min(s.starveAt || Infinity, s.filthAt || Infinity);
+      s.wellAt = 0; s.soothed = 0; s.sickPet = ''; s.sickTr = -1; s.shed = 0;
+      if (s.t - bottom >= kk.sickHours * HOUR - 0.5) s.sickAt = Math.max(1, bottom + kk.sickHours * HOUR);
+    }
+    if (s.sickAt) { if (!fine(s, kk)) s.wellAt = 0; else if (!s.wellAt) s.wellAt = now; }
+    return s;
+  }
+  // 什麼都不做的話，幾點會開始不及格（給「關掉的這段時間有沒有好起來」用）。
+  function failAt(s, kk) {
+    var at = s.t + (s.full - kk.hungryAt) * kk.fullHours * HOUR;
+    at = Math.min(at, s.t + (kk.dirtyAt * SPOTS - dirtSum(s)) / SPOTS * kk.dirtHours * HOUR);
+    if (!s.soothed) {
+      var awake = kk.sleepyAt * kk.tiredHours * HOUR;
+      at = Math.min(at, s.nap ? s.nap + kk.sleepHours * HOUR + awake : s.t + awake - s.tired * kk.tiredHours * HOUR);
+    }
+    return at;
   }
 
   // 只換「這些數字是幾點算的」，不算中間過的時間。睡著的話，睡著的時刻一起平移（已經睡多久不變）。
   function rebase(state, now) {
     var n = num(now, NaN), s = sane(state, n);
     if (!isFinite(n)) return s;
-    return make(s.full, n, s.dirt, s.tired, s.nap ? Math.max(1, s.nap + (n - s.t)) : 0);
+    var move = function (x) { return x ? Math.max(1, x + (n - s.t)) : 0; };
+    return make(s.full, n, s.dirt, s.tired, move(s.nap), { starveAt: move(s.starveAt), filthAt: move(s.filthAt), sickAt: move(s.sickAt), wellAt: move(s.wellAt),
+      soothed: s.soothed, sickPet: s.sickPet, sickTr: s.sickTr, shed: s.shed, trBak: s.trBak });
   }
 
   // 時間走到 now：肚子照比例往下掉，到 0 就停；髒照順序往斑裡填；醒著越來越睏，睡著越睡越不睏。
@@ -66,7 +122,14 @@
     var kk = knobs(k), n = num(now, NaN), s = sane(state, n);
     if (!isFinite(n)) return s;
     var dt = n - s.t;
-    if (!(dt > 0)) return rebase(s, n);
+    if (!(dt > 0)) return settle(rebase(s, n), kk);
+    settle(s, kk);
+    // 這段時間裡有沒有好起來：及格撐滿 healMinutes 分鐘，而且撐滿之前沒有因為放太久又不及格
+    if (s.sickAt && s.wellAt) { var cureAt = s.wellAt + kk.healMinutes * 60e3; if (cureAt <= n && cureAt <= failAt(s, kk)) s.sickAt = 0; }
+    // 這段時間裡見底的話，記下是幾點見底的（不是現在）
+    if (s.full > 1e-9 && s.full - dt / (kk.fullHours * HOUR) <= 1e-9) s.starveAt = Math.round(s.t + s.full * kk.fullHours * HOUR);
+    var had = dirtSum(s);
+    if (had < SPOTS - 1e-9 && had + dt / (kk.dirtHours * HOUR) * SPOTS >= SPOTS - 1e-9) s.filthAt = Math.round(s.t + (SPOTS - had) / SPOTS * kk.dirtHours * HOUR);
     var pour = dt / (kk.dirtHours * HOUR) * SPOTS, dirt = s.dirt;
     for (var i = 0; i < SPOTS && pour > 0; i++) { var add = Math.min(pour, 1 - dirt[i]); dirt[i] += add; pour -= add; }
     var tired = s.tired, nap = s.nap, awake = dt;
@@ -75,7 +138,8 @@
       tired = Math.max(0, tired - Math.max(0, Math.min(n, end) - s.t) / (kk.sleepHours * HOUR));
       if (n >= end) { tired = 0; nap = 0; awake = n - Math.max(s.t, end); } else awake = 0;
     }
-    return make(clamp01(s.full - dt / (kk.fullHours * HOUR)), n, dirt, clamp01(tired + awake / (kk.tiredHours * HOUR)), nap);
+    var full = clamp01(s.full - dt / (kk.fullHours * HOUR));
+    return settle(make(full <= 1e-9 ? 0 : full, n, dirt, clamp01(tired + awake / (kk.tiredHours * HOUR)), nap, s), kk);
   }
 
   // 給畫面和面板看的讀數。
@@ -85,7 +149,13 @@
     var dirtK = 0;
     for (var i = 0; i < SPOTS; i++) dirtK += s.dirt[i] / SPOTS;
     var sleepy = s.tired >= kk.sleepyAt - 1e-9;                  // 1e-9：剛好 14 小時不要被小數誤差算成還不睏
+    var sick = s.sickAt > 0, healK = sick && s.wellAt ? clamp01((s.t - s.wellAt) / (kk.healMinutes * 60e3)) : 0;
     return {
+      sick: sick,
+      healing: sick && s.wellAt > 0,
+      healK: healK,
+      healthPct: sick ? Math.min(99, Math.floor(healK * 100)) : 100,
+      sickK: sick ? Math.max(0.01, 1 - healK) : 0,                // 生病的樣子要多明顯：好轉中慢慢變淡
       dirt: dirtK,
       dirtPct: Math.round(dirtK * 100),
       dirty: dirtK >= kk.dirtyAt - 1e-9,
@@ -109,26 +179,27 @@
   function feed(state, now, k) {
     var kk = knobs(k), s = advance(state, now, k);
     if (!(s.full < kk.eatBelow)) return { st: s, ate: false };
-    return { st: make(clamp01(s.full + kk.bite), s.t, s.dirt, s.tired, s.nap), ate: true };
+    return { st: settle(make(clamp01(s.full + kk.bite), s.t, s.dirt, s.tired, s.nap, s), kk), ate: true };
   }
 
   // 洗掉第 i 塊斑的 amt（剩不到 0.02 直接清掉）；i 是 -1 就整隻洗乾淨。回 { st 新狀態, washed 洗掉多少（整體髒度的比例） }。
   function wash(state, now, i, amt, k) {
-    var s = advance(state, now, k), a = clamp01(num(amt, 1)), before = 0, after = 0;
+    var kk = knobs(k), s = advance(state, now, kk), a = clamp01(num(amt, 1)), before = 0, after = 0;
     for (var j = 0; j < SPOTS; j++) {
       before += s.dirt[j];
       if (i === -1) s.dirt[j] = 0;
       else if (i === j) { s.dirt[j] = Math.max(0, s.dirt[j] - a); if (s.dirt[j] < 0.02) s.dirt[j] = 0; }
       after += s.dirt[j];
     }
-    return { st: s, washed: (before - after) / SPOTS };
+    return { st: settle(s, kk), washed: (before - after) / SPOTS };
   }
 
   // 哄睡：睏了才睡得著。回 { st, slept 這次有沒有睡著 }。
   function sleep(state, now, k) {
     var kk = knobs(k), s = advance(state, now, kk);
     if (s.nap || !read(s, kk).sleepy) return { st: s, slept: false };
-    return { st: make(s.full, s.t, s.dirt, s.tired, Math.max(1, s.t)), slept: true };
+    if (s.sickAt) s.soothed = 1;
+    return { st: settle(make(s.full, s.t, s.dirt, s.tired, Math.max(1, s.t), s), kk), slept: true };
   }
 
   // 叫醒。回 { st, woke 本來有沒有在睡, ms 睡了多久, gain 回復多少（睏的數字降掉的比例，最多 1） }。
@@ -136,7 +207,29 @@
     var kk = knobs(k), s = advance(state, now, kk);
     if (!s.nap) return { st: s, woke: false, ms: 0, gain: 0 };
     var ms = Math.max(0, s.t - s.nap);
-    return { st: make(s.full, s.t, s.dirt, s.tired, 0), woke: true, ms: ms, gain: Math.min(1, ms / (kk.sleepHours * HOUR)) };
+    return { st: settle(make(s.full, s.t, s.dirt, s.tired, 0, s), kk), woke: true, ms: ms, gain: Math.min(1, ms / (kk.sleepHours * HOUR)) };
+  }
+
+  // 現在是不是生病（E1 的每日願望問這個）。
+  function isSick(state) { return sane(state, 0).sickAt > 0; }
+
+  // 生病扣熟度。pet 是哪一隻，tr 是牠現在的熟度（0 到 1）。回 { st 新狀態, tr 熟度該是多少 }。
+  // 呼叫的人要先把 st 存起來（裡面有舊值備份），存成功了才可以把新的 tr 寫回熟度存檔。
+  // 健康、不是生病時記下的那一隻：熟度原樣。扣的量以 0.001 為一格，生病前的熟度是底，最多扣到剩 trFloor。
+  function toll(state, now, pet, tr, k) {
+    var kk = knobs(k), s = advance(state, now, kk), cur = num(tr, NaN);
+    if (!s.sickAt || !isFinite(cur) || typeof pet !== 'string' || !/^[a-z0-9_-]{1,24}$/i.test(pet)) return { st: s, tr: tr };
+    cur = clamp01(cur);
+    if (s.sickTr < 0) {
+      s.sickPet = pet; s.sickTr = cur; s.shed = 0;
+      if (!(pet in s.trBak)) s.trBak[pet] = cur;
+    }
+    if (s.sickPet !== pet) return { st: s, tr: tr };
+    var days = Math.max(0, s.t - s.sickAt) / (24 * HOUR), floor = s.sickTr * kk.trFloor;
+    var due = Math.floor(Math.min(s.sickTr - floor, s.sickTr * kk.trDrop * days) * 1000 + 1e-6) / 1000, d = due - s.shed;
+    if (!(d > 1e-9)) return { st: s, tr: tr };
+    s.shed = due;
+    return { st: s, tr: Math.max(cur - d, Math.min(cur, floor)) };
   }
 
   // 「現在幾點」的入口。養成的程式一律問它，不直接讀系統時間。
@@ -151,5 +244,5 @@
     };
   }
 
-  return { K: K, SPOTS: SPOTS, HOUR: HOUR, fresh: fresh, sane: sane, rebase: rebase, advance: advance, read: read, feed: feed, wash: wash, sleep: sleep, wake: wake, makeClock: makeClock };
+  return { K: K, SPOTS: SPOTS, HOUR: HOUR, fresh: fresh, sane: sane, rebase: rebase, advance: advance, read: read, feed: feed, wash: wash, sleep: sleep, wake: wake, isSick: isSick, toll: toll, makeClock: makeClock };
 });

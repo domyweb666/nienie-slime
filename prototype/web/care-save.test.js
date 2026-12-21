@@ -137,7 +137,7 @@ test('要存的狀態本身是壞的：寫進去的還是合法的', function ()
 
 test('存檔裡只有遊戲狀態：v、full、t、on、dirt、tired、nap', function () {
   var s = mem(); SAVE.save(s, CARE.fresh(T0), 1);
-  assert.deepStrictEqual(Object.keys(JSON.parse(s.d[KEY])).sort(), ['dirt', 'full', 'nap', 'on', 't', 'tired', 'v']);
+  assert.deepStrictEqual(Object.keys(JSON.parse(s.d[KEY])).sort(), ['dirt', 'filthAt', 'full', 'nap', 'on', 'shed', 'sickAt', 'sickPet', 'sickTr', 'soothed', 'starveAt', 't', 'tired', 'trBak', 'v', 'wellAt']);
 });
 
 test('舊存檔（只有 full、t、on）：肚子不變，乾淨、不睏、醒著，版本號不變', function () {
@@ -173,6 +173,22 @@ test('這個檔沒有自己去碰 localStorage、系統時間、畫面，也沒�
   var code = src.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n').replace(/\/\/.*$/gm, '');
   assert.ok(!/\b(localStorage|document|window|Date|performance|console)\b/.test(code));
   assert.ok(!/nienie\.(imp|brain|walk|view|slime|feel|b8)/.test(code), '不准出現現有的 key');
+});
+
+test('C1 舊存檔（只有 full、t、on）：健康、肚子不變', function () {
+  var init = {}; init[KEY] = '{"v":1,"full":0.6,"t":' + T0 + ',"on":1}';
+  var r = SAVE.load(mem(init), T0);
+  assert.strictEqual(r.status, 'ok'); assert.strictEqual(r.st.full, 0.6); assert.strictEqual(r.st.sickAt, 0); assert.strictEqual(r.st.sickTr, -1); assert.deepStrictEqual(r.st.trBak, {});
+  assert.strictEqual(CARE.isSick(CARE.advance(r.st, T0)), false);
+});
+
+test('C1 生病、熟度備份存了再讀都一樣；熟度那一格沒被碰', function () {
+  var s = mem(others()), q = CARE.toll(CARE.fresh(T0), T0 + 72 * H, 'taro', 0.62);
+  SAVE.save(s, q.st, 1);
+  var r = SAVE.load(s, T0 + 72 * H).st;
+  ['starveAt', 'filthAt', 'sickAt', 'wellAt', 'soothed', 'sickPet'].forEach(function (k) { assert.strictEqual(r[k], q.st[k], k); });
+  near(r.sickTr, 0.62); near(r.shed, q.st.shed); assert.deepStrictEqual(r.trBak, { taro: 0.62 });
+  assert.strictEqual(s.d['nienie.imp'], others()['nienie.imp']);
 });
 
 tests.forEach(function (t) {
