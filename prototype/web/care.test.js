@@ -116,6 +116,39 @@ test('標準清單的劇本：面板按快轉 8 小時到 33% 餓，再按一次
   assert.strictEqual(CARE.read(s).fullPct, 0); assert.strictEqual(CARE.read(s).label, '很餓');
 });
 
+test('餵一口：餓到底吃一口 60%、不餓了；再一口 100%；飽了不吃', function () {
+  var s0 = CARE.advance(CARE.fresh(T0), T0 + 12 * H), a = CARE.feed(s0, T0 + 12 * H);
+  assert.strictEqual(a.ate, true); near(a.st.full, 0.6); assert.strictEqual(CARE.read(a.st).hungry, false); assert.strictEqual(CARE.read(a.st).wants, true);
+  var b = CARE.feed(a.st, T0 + 12 * H); assert.strictEqual(b.ate, true); assert.strictEqual(b.st.full, 1);
+  var c = CARE.feed(b.st, T0 + 12 * H); assert.strictEqual(c.ate, false); assert.strictEqual(c.st.full, 1);
+  assert.strictEqual(s0.full, 0, '不改傳進來的狀態');
+});
+
+test('餵之前先把時間走到現在：放了 8 小時才餵，是 33% 加一口', function () {
+  var r = CARE.feed(CARE.fresh(T0), T0 + 8 * H);
+  assert.strictEqual(r.ate, true); near(r.st.full, 1 / 3 + 0.6); assert.strictEqual(r.st.t, T0 + 8 * H);
+});
+
+test('肯不肯吃的線是 75%：74% 吃、75% 不吃', function () {
+  assert.strictEqual(CARE.feed({ v: 1, full: 0.74, t: T0 }, T0).ate, true);
+  assert.strictEqual(CARE.feed({ v: 1, full: 0.75, t: T0 }, T0).ate, false);
+  assert.strictEqual(CARE.read({ full: 0.74, t: T0 }).wants, true); assert.strictEqual(CARE.read({ full: 0.75, t: T0 }).wants, false);
+});
+
+test('餵壞掉的資料、壞掉的時間：不當掉，肚子在 0 到 1', function () {
+  [null, {}, { full: NaN }, { full: -3, t: 'x' }, 'x'].forEach(function (raw) {
+    [T0, NaN, undefined].forEach(function (n) {
+      var r; assert.doesNotThrow(function () { r = CARE.feed(raw, n); });
+      assert.ok(r.st.full >= 0 && r.st.full <= 1 && isFinite(r.st.t));
+    });
+  });
+});
+
+test('餓的樣子要多明顯：不餓 0，剛餓 0.5 出頭，33% 是 0.67，餓到底 1', function () {
+  assert.strictEqual(CARE.read({ full: 1, t: T0 }).hungerK, 0); assert.strictEqual(CARE.read({ full: 0.5, t: T0 }).hungerK, 0);
+  near(CARE.read({ full: 0.49, t: T0 }).hungerK, 0.51); near(CARE.read({ full: 1 / 3, t: T0 }).hungerK, 2 / 3); assert.strictEqual(CARE.read({ full: 0, t: T0 }).hungerK, 1);
+});
+
 test('這個檔沒有偷讀系統時間：Date 只出現在 makeClock 的預設值', function () {
   var src = require('fs').readFileSync(require('path').join(__dirname, 'care.js'), 'utf8');
   var code = src.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');

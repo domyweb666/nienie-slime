@@ -1,4 +1,4 @@
-// care.js — 養成數值引擎（養成版 片 A1：只有肚子）
+// care.js — 養成數值引擎（養成版 片 A1：只有肚子；A4 加上「餵」）
 //
 // 對外只有幾個問法，全部是純函式：給它狀態和「現在幾點」，它回新的狀態，不改傳進來的東西。
 // 這個檔不准碰畫面、聲音、存檔，也不准自己讀系統時間（Date.now 只出現在 makeClock 的預設值）。
@@ -14,13 +14,15 @@
   var HOUR = 3600e3;
 
   // 可調的數字。肚子：吃飽 1，fullHours 小時走到 0；低於 hungryAt 算餓。
-  var K = { fullHours: 12, hungryAt: 0.5 };
+  // 餵：一口加 bite；肚子低於 eatBelow 牠才肯吃（比 hungryAt 高，剛吃一口還吃得下第二口，飽了才推開）。
+  var K = { fullHours: 12, hungryAt: 0.5, eatBelow: 0.75, bite: 0.6 };
 
   function num(x, fallback) { return typeof x === 'number' && isFinite(x) ? x : fallback; }
   function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function knobs(k) {
     var fh = num(k && k.fullHours, K.fullHours), ha = num(k && k.hungryAt, K.hungryAt);
-    return { fullHours: fh > 0 ? fh : K.fullHours, hungryAt: clamp01(ha) };
+    var eb = num(k && k.eatBelow, K.eatBelow), bt = num(k && k.bite, K.bite);
+    return { fullHours: fh > 0 ? fh : K.fullHours, hungryAt: clamp01(ha), eatBelow: clamp01(eb), bite: bt > 0 ? clamp01(bt) : K.bite };
   }
 
   // 剛裝好：吃飽。
@@ -52,8 +54,17 @@
       fullPct: Math.round(s.full * 100),
       hungry: hungry,
       starving: starving,
-      label: starving ? '很餓' : hungry ? '餓' : ''
+      label: starving ? '很餓' : hungry ? '餓' : '',
+      wants: s.full < kk.eatBelow,                               // 現在給牠食物，牠吃不吃
+      hungerK: hungry && kk.hungryAt > 0 ? 0.5 + 0.5 * (1 - s.full / kk.hungryAt) : 0   // 餓的樣子要多明顯：剛開始餓 0.5，餓到底 1，不餓 0
     };
+  }
+
+  // 餵一口。先把時間走到 now 再加；不肯吃（已經夠飽）就原樣回來。回 { st 新狀態, ate 有沒有吃 }。
+  function feed(state, now, k) {
+    var kk = knobs(k), s = advance(state, now, k);
+    if (!(s.full < kk.eatBelow)) return { st: s, ate: false };
+    return { st: { v: 1, full: clamp01(s.full + kk.bite), t: s.t }, ate: true };
   }
 
   // 「現在幾點」的入口。養成的程式一律問它，不直接讀系統時間。
@@ -68,5 +79,5 @@
     };
   }
 
-  return { K: K, HOUR: HOUR, fresh: fresh, sane: sane, advance: advance, read: read, makeClock: makeClock };
+  return { K: K, HOUR: HOUR, fresh: fresh, sane: sane, advance: advance, read: read, feed: feed, makeClock: makeClock };
 });

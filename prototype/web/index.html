@@ -639,6 +639,9 @@ let lastShape={seed:7,floppy:0,limbs:0};
 let t=0,last=0,lastTouch=-10,nextTwitch=3,A0=1,relaxUntil=-1;
 let tLife=0,releaseCount=0,nextSpecial=0,specialUntil=-1;   // 候選 19 的活物感時鐘；候選 2 的特別回彈計數
 const WANDER={dx:0,dy:0,sx:0,sy:0,p:0,T:1,vx:0,vy:0,next:3,moving:false};
+// 養成版 A3 到 A5：養成那一層（檔尾的 RAISE、FOOD）只透過這個物件碰前面的程式。hk 餓的樣子 0 到 1（0 時下面每個接點都乘 1，跟 v2.68 逐點相同）；bulgeT 吞下去鼓一下；
+// look 眼睛要看的地方 [x,y]；down、release、step、draw 由養成那一層掛上來，養成關著時全部不作用
+const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null};
 const PINCH={a:-1,b:-1,d0:1,next:.6};   // 第 24 條 兩指捏：起始距離與下一個 squish 門檻
 const BR={phase:0,tlPrev:0,amp:1,wave:0,deepAt:-99,grabStart:-1,jw:0,lift:0};   // jw：水母收縮量 0..1；lift：收縮推上去的高度（點）
 // 偽足（2026-11-01 多米：觸手會收回去，又從上面長出來；形變自由度很大、沒有固定形狀）：
@@ -1663,6 +1666,7 @@ function down(e){
   const p=pos(e);SLP.lastAny=t;   // v2.23 B2：點空白處也算有人在
   let grab=insideBody(p.x,p.y)||nearBody(p.x,p.y,R*.22),prop=null,hang=null;
   const ps=posScreen(e);
+  if(!grab&&CAREFX.down&&CAREFX.down(e,p,ps))return;   // 養成 A4：手指落在食物上就拿食物
   if(SILL.on&&SILL.g){const q=sillTouch(ps.x,ps.y,grab);grab=q.grab;prop=q.prop;hang=q.hang||null;if(!grab&&walkGiftAt(ps.x,ps.y)){walkAsk();return}}   // v2.30 窗框層、窗外：碗、擺飾、牆擋在前面的地方抓不到牠；手指落在擺飾上就抓擺飾
   const f={id:e.pointerId,sx:ps.x,sy:ps.y,ax:p.x,ay:p.y,x:p.x,y:p.y,fx:p.x,fy:p.y,lx:p.x,ly:p.y,vx:0,vy:0,vxS:0,vyS:0,peak:0,stretch:0,
     tDown:t,press:0,pressOn:false,hold:0,pushed:false,step:0,over:0,sticking:false,releaseAt:0,mode:grab?'grab':prop||hang?'prop':'push',mem:[],hitT:-9};
@@ -1777,7 +1781,7 @@ function inertiaCatch(){if(!(mat.inertiaHz>0)||!QDX||QDX.length!==N)return;const
   let mvx=0,mvy=0;for(let i=0;i<N;i++){mvx+=X[i]-PX[i];mvy+=Y[i]-PY[i]}mvx/=N;mvy/=N;const kv=SUB*60*mat.inertiaCarry,cap=R*6;
   for(let i=0;i<N;i++){let px=X[i]-g.xc,py=Y[i]-g.yc;if(PF){const q=pressPush(PF,X[i],Y[i]);px-=q[0];py-=q[1]}const rx=cs*px+sn*py,ry=-sn*px+cs*py;QDX[i]=qcx+i00*rx+i01*ry;QDY[i]=qcy+i10*rx+i11*ry;
     const vx=(X[i]-PX[i]-mvx)*kv,vy=(Y[i]-PY[i]-mvy)*kv;let lx=cs*vx+sn*vy,ly=-sn*vx+cs*vy;const ms=Math.hypot(lx,ly);if(ms>cap){lx*=cap/ms;ly*=cap/ms}QVX[i]=lx;QVY[i]=ly}}
-function releaseFinger(f,quiet){if(f.mode==='prop'&&f.prop)propRelease(f);if(f.hang)hangRelease(f);if(f.mode==='grab'){inertiaCatch();if(mat.relGuard>=.5&&Math.hypot(f.vxS||0,f.vyS||0)<R*3){RG.until=t+.5;RG.sky=SILL.on}}for(const m of f.mem)GRAB[m[0]]=0;fingers.delete(f.id);if(!LV('lifeHeld')||f.mode==='grab'||f.hitT>-9&&!f.lure)lastTouch=t;for(const dn of DENTS)if(dn.f===f.id){dn.f=null;dn.held=t-f.tDown}   // v2.19 A4：沒碰到身體的手指放開，活物感不用重新淡入；v2.20：它自己游過來碰到的手指（lure）也不算；held：按了多久（D2）
+function releaseFinger(f,quiet){if(f.food&&CAREFX.release)CAREFX.release(f);if(f.mode==='prop'&&f.prop)propRelease(f);if(f.hang)hangRelease(f);if(f.mode==='grab'){inertiaCatch();if(mat.relGuard>=.5&&Math.hypot(f.vxS||0,f.vyS||0)<R*3){RG.until=t+.5;RG.sky=SILL.on}}for(const m of f.mem)GRAB[m[0]]=0;fingers.delete(f.id);if(!LV('lifeHeld')||f.mode==='grab'||f.hitT>-9&&!f.lure)lastTouch=t;for(const dn of DENTS)if(dn.f===f.id){dn.f=null;dn.held=t-f.tDown}   // v2.19 A4：沒碰到身體的手指放開，活物感不用重新淡入；v2.20：它自己游過來碰到的手指（lure）也不算；held：按了多久（D2）
   if(f.mode==='grab')dragRelease(!quiet);
   if(f.mode==='grab'&&!quiet)impRelease(f);
   if(f.mode==='grab'&&!quiet)pkRelease(f);
@@ -1850,6 +1854,8 @@ function substep(dt,L,Lamp,tl){   // L：管速率類（搖、抖、遊走的門
     POSX=(1+.05*cp)*(1-.04*hp)*(1-.06*cw);POSY=(1-.06*cp)*(1+.07*hp)*(1-.06*cw);TRM=R*.016*Math.min(1,MOOD.strain+MOOD.scare)*(REDUCED?.5:1)*(mat.tremble==null?1:mat.tremble);   // v2.48 tremble 0：被扯、被戳不再發抖（多米 11-16：拉太長莫名抽動，像壞掉）
     {const ms=BRMS(),g=Math.max(0,ms),b=Math.max(0,-ms);POSX*=(1-.02*g)*(1+.04*b);POSY*=(1+.04*g)*(1-.05*b)}}   // v2.42 心情：好的時候挺一點，差的時候扁一點
   if(RUBV.spT>-9){const u=t-RUBV.spT,e=u<0?0:u<.3?u/.3:u<RUBVK.spread?1:Math.max(0,1-(u-RUBVK.spread)/.5);POSX*=1+.05*e;POSY*=1-.06*e}   // v2.63 C6 rubVary：多攤 2 秒（只有 rubVary 1 才會設 spT）
+  if(CAREFX.hk>0){POSX*=1+.07*CAREFX.hk;POSY*=1-.12*CAREFX.hk}   // 養成 A3：餓了扁一點（餓到底寬 ×1.07 高 ×0.88）
+  {const u=t-CAREFX.bulgeT;if(u>=0&&u<.6){const e=Math.sin(Math.PI*u/.6);POSX*=1+.07*e;POSY*=1+.05*e}}   // 養成 A4：吞下去鼓一下，0.6 秒
   if(RA.e1>0||RA.e2>0){const a=RA.e1*RA.e1*(3-2*RA.e1),b=RA.e2*RA.e2*(3-2*RA.e2);POSX*=1+RAK.w1*a+RAK.w2*b;POSY*=1-RAK.h1*a-RAK.h2*b}   // v2.68 P9 rubArc：第 1 段寬 ×1.11 高 ×0.91、第 2 段再寬 ×1.10 高 ×0.92（規格 1.08／0.93、1.07／0.94，畫面量只有 2.3、4.2 毫米，不到 2.5、5，加大一點；寬高乘積約 1）
   if(TCH.puffE>0){POSY*=1+TCH.puffE;POSX/=1+.5*TCH.puffE}{const pe=poseEval();if(pe){POSX*=pe[0];POSY*=pe[1]}}   // v2.68 P3：連點憋著挺高；posePulse 排的比例（連點結局，P8、P9 也用）
   if(IV3('e3')){POSX*=1-.02*IMPD.tr+.04*IMPD.w;POSY*=1+.05*IMPD.tr-.06*IMPD.w}   // v2.22 E3：熟的圓一點、挺一點；戒的扁一點
@@ -2658,7 +2664,7 @@ function goStart(dir){if(SILL.on){sillGo();return}const far=Math.random()<mat.da
   else{WANDER.T=Math.max(.5,dist/(mat.wander*(far?2.5:1)*R*(REDUCED?.25:1)));WANDER.p=0}}
 // 一縮一衝的常數：一下 P 秒（快跑 0.62），前 c 秒收縮（速度 50 毫秒追上峰值），之後放鬆滑停（tau 秒時間常數）；一下前進 sd；沿前進方向最多拉長 kA。
 // 減少動態：節奏慢一倍、一下走一半（速度 ×0.25）、拉長減半
-function gaitConst(G){const rm=REDUCED;if(G.climb)return{P:1.15*(rm?2:1),c:.32*(rm?2:1),tau:.36*(rm?2:1),sd:.34*R*(rm?.5:1),kA:.15*(rm?.5:1)};return{P:(G.dash?.62:1.1)*(rm?2:1),c:(G.dash?.15:.25)*(rm?2:1),tau:(G.dash?.24:.35)*(rm?2:1),sd:(G.dash?.8:.5)*R*(rm?.5:1)*(1+.3*exLevel())*(1+.2*BRM()),kA:(G.dash?.17:.12)*(rm?.5:1)}}
+function gaitConst(G){const rm=REDUCED;if(G.climb)return{P:1.15*(rm?2:1),c:.32*(rm?2:1),tau:.36*(rm?2:1),sd:.34*R*(rm?.5:1),kA:.15*(rm?.5:1)};return{P:(G.dash?.62:1.1)*(rm?2:1)*(1+.5*CAREFX.hk),c:(G.dash?.15:.25)*(rm?2:1),tau:(G.dash?.24:.35)*(rm?2:1),sd:(G.dash?.8:.5)*R*(rm?.5:1)*(1+.3*exLevel())*(1+.2*BRM())*(1-.3*CAREFX.hk),kA:(G.dash?.17:.12)*(rm?.5:1)}}
 // v2.50 場景聲：每一縮一衝響一下。爬窗框（climb、往上抬、在窗框上）是爬的聲音，走在布墊上是布的聲音，其他是在窗台上爬
 function gaitSfx(G){const S=SILL,g=S.g;if(G.climb||(S.on&&(S.tanV||S.plane==='frame'))){sfxPlay('fx.climb',.5);return}
   if(S.on&&g&&mat.deco>=.5&&S.plane==='room'&&!S.inBowl&&Math.abs(globalC.xc-g.bx)<DECODEF.cloth.w*g.U*.5){sfxPlay('fx.cloth',.55);return}sfxPlay('fx.crawl',G.dash?.55:.4)}
@@ -2929,6 +2935,7 @@ function eyeStep(dt){if(!(mat.eyes>=.5)||!EYE.L.length)return;
   else if(ECHO.st!=='idle')o=tow(ECHO.x,ECHO.y);
   else if(GREET.st==='wait'&&GREET.open)o=[0,.9];else if(t<GREET.until)o=[0,0];   // v2.61 C4：往下掉的時候看著下面，落地轉過來看你
   else if(t<DR.lookT&&!SLP.on&&DRon())o=tow(DR.lx,DR.ly);   // v2.46 東西動了、響了：看過去
+  else if(CAREFX.look&&!SLP.on)o=tow(CAREFX.look[0],CAREFX.look[1]);   // 養成 A3、A5：餓了偶爾看放食物的地方；外面有食物時看食物
   else if(t<EYE.user||SLP.on)o=[0,0];
   else if(ESC.on)o=tow(ESC.dx,ESC.dy);
   else if(GAIT.on)o=[Math.cos(GAIT.h),Math.sin(GAIT.h)];
@@ -3247,7 +3254,7 @@ function update(dt){
   if(FLOAT&&mat.homeFrac!==lastHome){lastHome=mat.homeFrac;CY=H*mat.homeFrac;HOMEY=CY}   // 候選 33：家的高度
   { // 候選 26：黏連時間到就真的放手
     const due=[];for(const f of fingers.values())if(f.sticking&&t>=f.releaseAt)due.push(f);for(const f of due)releaseFinger(f,false)}
-  updateCam(dt);
+  updateCam(dt);if(CAREFX.step)CAREFX.step(dt);
   for(const f of fingers.values()){if(f.reach&&f.mode==='grab')reachGrab(f);else if(f.reachN!=null&&f.mode==='grab'&&Math.hypot(f.x-f.ax,f.y-f.ay)<R*.25){for(let k=f.reachN;k<f.mem.length;k++)GRAB[f.mem[k][0]]=0;f.mem.length=Math.min(f.mem.length,f.reachN);f.reachN=null;f.reach=true}}   // v2.24：手指回到起點附近，補抓的那條解開
   PRESS_SUM=0;
   for(let k=DENTS.length-1;k>=0;k--){const dn=DENTS[k],f=dn.f!==null?fingers.get(dn.f):null;
@@ -4258,7 +4265,7 @@ function drawProps(dk){const S=SILL,g=S.g;if(!g)return;for(const p of PROPS){if(
     ctx.save();ctx.globalAlpha=p.alpha;ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.drawImage(lit||im,-p.ox,-p.oy,p.w,p.h);ctx.restore();
     if(lit){const c=Math.cos(p.a),s=Math.sin(p.a),fy=-p.oy+p.h*.22;decoGlow(p.x-s*fy,p.y+c*fy,150*g.U*p.alpha)}}
   if(dk===true)return;const b=noBowl()?null:propImg('bowl');if(b){propShadow(g.bx,g.fl-2,g.bw*.52,11*g.U,1);ctx.drawImage(b,g.bx-g.bw/2,g.by,g.bw,g.bh)}}
-function drawFront(sc,env,pl){ctx.setTransform(DPR,0,0,DPR,0,0);if(env){if(pl!=='room'){if(pl==='out')ctx.drawImage(sc.wall,0,0,W,H);drawDeco();drawProps(true);drawItems();drawProps(false)}else drawBowlFront()}drawLoose()}   // 身體之後要蓋回來的：窗外的牆和窗框；窗框層、窗外時的擺飾、走路的東西、碗；碗裡的碗前緣
+function drawFront(sc,env,pl){ctx.setTransform(DPR,0,0,DPR,0,0);if(env){if(pl!=='room'){if(pl==='out')ctx.drawImage(sc.wall,0,0,W,H);drawDeco();drawProps(true);drawItems();drawProps(false)}else drawBowlFront()}drawLoose();if(CAREFX.draw)CAREFX.draw()}   // 身體之後要蓋回來的：窗外的牆和窗框；窗框層、窗外時的擺飾、走路的東西、碗；碗裡的碗前緣
 function sceneGeo(){const w=Math.round(W*DPR),h=Math.round(H*DPR),s=Math.min(W/860,H/1130)*DPR,sillTop=h*.72,off=sillTop-1177*s,ox=(w-992*s)/2;return{w,h,s,off,ox,gx:ox+156*s,gy:off+304*s,gw:680*s,gh:828*s}}
 function sceneRoom(g,tint){const room=document.createElement('canvas');room.width=g.w;room.height=g.h;const r=room.getContext('2d');r.fillStyle='#F2E7DC';r.fillRect(0,0,g.w,g.h);r.clearRect(g.gx,g.gy,g.gw,g.gh);r.drawImage(SCENE.img.plate,g.ox,g.off,992*g.s,1586*g.s);
   if(tint){r.globalCompositeOperation='source-atop';r.fillStyle=tint;r.fillRect(0,0,g.w,g.h);r.globalCompositeOperation='source-over'}return room}
@@ -4510,6 +4517,67 @@ $('care-on').addEventListener('click',()=>{raiseSwitch(!RAISE.on);raiseSave();ra
 document.addEventListener('visibilitychange',()=>{if(document.hidden)raiseSave()});addEventListener('pagehide',()=>raiseSave());
 raiseLoad();
 setInterval(()=>{if(!$('tune').classList.contains('hidden'))raisePanel()},500);raisePanel();
+/* 養成版 A3 到 A5：餓的樣子、食物（.vibe/標準清單.md「養成版 片 A3 到 A5」）。只在窗台場景、養成開著時作用；前面的程式只透過 CAREFX 被碰到。
+   A3 餓的樣子：CAREFX.hk 跟著肚子慢慢變（1.2 秒），身體扁、走得慢；餓了每 5.5 秒看盤子 1.6 秒；盤子旁的圖示亮。
+   A4 食物：盤子上永遠有一顆。手指落在上面就拿起來（手指的 mode 借擺飾的 'prop'，多一個 f.food），碰到牠：肯吃（肚子低於 75%）就吞，0.35 秒吸進中心、咕嚕、鼓一下、肚子加一口、馬上存檔。
+   A5 放手：在窗台上方放手會掉到窗台上，牠自己走過去（借亮粉那套 gaitTo），碰到就吞；不肯吃就看 0.9 秒再把它撥下窗台，食物回盤子。放在窗台以外的地方直接回盤子。16 秒沒人理也回盤子。
+   一次只有一顆在外面。st：tray 在盤子｜held 手上｜fall 掉落｜rest 在窗台上｜sniff 牠在聞｜flick 被撥開｜back 飛回盤子｜eat 被吸進去｜gone 剛吃完，盤子空 0.8 秒 */
+const FOODK={rad:13,lift:22,grab:.36,hunt:2.5,sniff:.9,giveUp:16};
+const FOOD={it:{st:'tray',x:0,y:0,vx:0,vy:0,t0:0,x0:0,y0:0,f:null,rot:0},huntT:-9,ate:0,refused:0};
+function foodLive(){return !!(RAISE.on&&SILL.on&&SILL.g&&!LAB.grey)}
+function foodTray(){const g=SILL.g;return[(g.l+g.r)/2,g.fl+R]}
+function foodReset(){Object.assign(FOOD.it,{st:'tray',vx:0,vy:0,f:null,t0:t-9,rot:0})}
+function foodTouch(x,y){return insideBody(x,y)||nearBody(x,y,FOODK.rad+R*.06)}
+function foodBack(it){Object.assign(it,{st:'back',t0:t,x0:it.x,y0:it.y,f:null})}
+function foodEat(it){Object.assign(it,{st:'eat',t0:t,x0:it.x,y0:it.y,f:null});if(SLP.on)wake(false)}
+CAREFX.down=(e,p,ps)=>{if(!foodLive())return false;const it=FOOD.it,[tx,ty]=foodTray();
+  const hit=it.st==='tray'?Math.hypot(p.x-tx,p.y-(ty-FOODK.rad))<R*FOODK.grab:(it.st==='rest'||it.st==='fall')&&Math.hypot(p.x-it.x,p.y-it.y)<FOODK.rad*2.4;if(!hit)return false;
+  const f={id:e.pointerId,sx:ps.x,sy:ps.y,ax:p.x,ay:p.y,x:p.x,y:p.y,fx:p.x,fy:p.y,lx:p.x,ly:p.y,vx:0,vy:0,vxS:0,vyS:0,peak:0,stretch:0,tDown:t,press:0,pressOn:false,hold:0,pushed:false,step:0,over:0,sticking:false,releaseAt:0,mode:'prop',mem:[],hitT:-9,food:it};
+  if(it.st==='tray'){it.x=tx;it.y=ty-FOODK.rad}Object.assign(it,{st:'held',f:e.pointerId,t0:t,vx:0,vy:0});
+  sfxInit();sfxPlay('press',.2);fingers.set(e.pointerId,f);try{cv.setPointerCapture(e.pointerId)}catch(_){}$('hint').classList.add('off');return true};
+CAREFX.release=f=>{const it=f.food;f.food=null;if(!it||it.st!=='held'||it.f!==f.id)return;it.f=null;if(!foodLive()){foodReset();return}const g=SILL.g,cap=v=>Math.max(-R*4,Math.min(R*4,v||0))*.5;
+  if(it.y<g.fl-2&&it.x>g.l&&it.x<g.r)Object.assign(it,{st:'fall',vx:cap(f.vxS),vy:cap(f.vyS),t0:t});else foodBack(it)};
+CAREFX.step=dt=>{const it=FOOD.it;
+  if(!foodLive()){CAREFX.hk=0;CAREFX.look=null;CAREFX.icon=false;if(it.st!=='tray'){const f=it.f!=null?fingers.get(it.f):null;if(f)f.food=null;foodReset()}return}
+  const r=raiseRead(),c=globalC,S=SILL,g=S.g,[tx,ty]=foodTray(),rad=FOODK.rad;
+  CAREFX.hk+=(r.hungerK-CAREFX.hk)*(1-Math.exp(-dt/1.2));if(!r.hungerK&&CAREFX.hk<1e-3)CAREFX.hk=0;CAREFX.icon=r.hungry;
+  if(it.t0>t+.5)it.t0=t;if(FOOD.huntT>t)FOOD.huntT=-9;   // 時鐘被倒回去（重建、自測）
+  let look=null;const u=t-it.t0,meet=()=>{if(r.wants)foodEat(it);else if(SLP.on)foodBack(it);else Object.assign(it,{st:'sniff',t0:t,f:null})};   // 碰到牠：肯吃就吞；不肯吃，醒著就聞一下，睡著就不吵牠
+  if(it.st==='held'){const f=fingers.get(it.f);if(!f||f.food!==it)foodBack(it);else{const k=1-Math.exp(-dt/.035);it.x+=(f.x-it.x)*k;it.y+=(f.y-FOODK.lift-it.y)*k;if(u>.12&&!S.air&&foodTouch(it.x,it.y)){f.food=null;meet()}}}
+  else if(it.st==='fall'){it.vy+=R*SILLG*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.vx*=Math.exp(-dt*1.2);it.rot+=it.vx/rad*dt;look=[it.x,it.y];
+    if(it.x<g.l+rad){it.x=g.l+rad;it.vx=Math.abs(it.vx)*.4}else if(it.x>g.r-rad){it.x=g.r-rad;it.vx=-Math.abs(it.vx)*.4}
+    const fy=g.fl-rad*.7;if(u>.1&&!S.air&&foodTouch(it.x,it.y))meet();else if(it.y>=fy){it.y=fy;if(it.vy>R*1.2){it.vy=-it.vy*.3;it.vx*=.6;sfxPlay('press',.12)}else Object.assign(it,{st:'rest',vx:0,vy:0,t0:t})}}
+  else if(it.st==='rest'){if(!SLP.on)look=[it.x,it.y];const calm=!fingers.size&&!S.grab&&!INTRO.on&&!S.air;
+    if(!S.air&&foodTouch(it.x,it.y)){if(r.wants||!SLP.on)meet()}
+    else if(u>FOODK.giveUp)foodBack(it);
+    else if(calm&&S.plane==='room'&&!S.inBowl&&!S.route&&!S.hop&&!ESC.on&&t-FOOD.huntT>FOODK.hunt&&(r.wants||!SLP.on)){FOOD.huntT=t;SLP.lastAny=t;if(SLP.on)wake(false);gaitTo(sillClampX(it.x),HOMEY,false)}}
+  else if(it.st==='sniff'){look=[it.x,it.y];if(u>FOODK.sniff){const d=it.x>=c.xc?1:-1;Object.assign(it,{st:'flick',t0:t,vx:d*R*1.6,vy:-R*4.2});FOOD.refused++;voice('protest',.4);sfxPlay('press',.2)}}
+  else if(it.st==='flick'){it.vy+=R*SILLG*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.rot+=it.vx/rad*dt;look=[it.x,it.y];if(it.y>g.fl+R*.35||u>1.5)foodBack(it)}
+  else if(it.st==='back'){const e=Math.min(1,u/.4),s=e*e*(3-2*e);it.x=it.x0+(tx-it.x0)*s;it.y=it.y0+(ty-rad-it.y0)*s;if(e>=1)foodReset()}
+  else if(it.st==='eat'){const e=Math.min(1,u/.35),s=e*e*(3-2*e);it.x=it.x0+(c.xc-it.x0)*s;it.y=it.y0+(c.yc-it.y0)*s;
+    if(e>=1){const q=CARE.feed(RAISE.st,RAISE.clock.now());RAISE.st=q.st;if(q.ate)FOOD.ate++;raiseSave();CAREFX.bulgeT=t;voice('gulp',.55);sfxPlay('press',.3);EYE.user=t+1.4;Object.assign(it,{st:'gone',t0:t})}}
+  else if(it.st==='gone'){if(u>.8){foodReset();it.t0=t}}
+  if(!look&&r.hungry&&it.st==='tray'&&!fingers.size&&t%5.5<1.6)look=[tx,ty-rad];
+  CAREFX.look=look};
+function foodBerry(x,y,r,a,rot){if(a<=.01||r<=.5)return;ctx.save();ctx.globalAlpha=a;ctx.translate(x,y);ctx.rotate(rot||0);
+  const gr=ctx.createRadialGradient(-r*.3,-r*.35,r*.1,0,0,r*1.05);gr.addColorStop(0,'#ff9a8a');gr.addColorStop(.55,'#ee5b55');gr.addColorStop(1,'#c93f45');
+  ctx.beginPath();ctx.moveTo(0,r);ctx.bezierCurveTo(-r*1.25,r*.35,-r*1.05,-r*.95,0,-r*.72);ctx.bezierCurveTo(r*1.05,-r*.95,r*1.25,r*.35,0,r);ctx.fillStyle=gr;ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.ellipse(-r*.36,-r*.22,r*.2,r*.12,-.6,0,7);ctx.fill();
+  ctx.fillStyle='#ffe9b8';for(const [sx,sy] of [[.28,.05],[-.05,.38],[.38,.42],[-.42,.22]]){ctx.beginPath();ctx.ellipse(sx*r,sy*r,r*.06,r*.09,0,0,7);ctx.fill()}
+  ctx.fillStyle='#6fa85a';ctx.beginPath();ctx.moveTo(0,-r*.62);ctx.lineTo(-r*.55,-r*.98);ctx.lineTo(-r*.12,-r*.84);ctx.lineTo(0,-r*1.2);ctx.lineTo(r*.12,-r*.84);ctx.lineTo(r*.55,-r*.98);ctx.closePath();ctx.fill();ctx.restore()}
+CAREFX.draw=()=>{if(!foodLive())return;const it=FOOD.it,[tx,ty]=foodTray(),v=viewV(),rad=FOODK.rad,u=t-it.t0;ctx.save();ctx.setTransform(DPR*CAM.z,0,0,DPR*CAM.z,DPR*(v.x-CAM.z*CAM.x),DPR*(v.y-CAM.z*CAM.y));
+  // 盤子
+  ctx.fillStyle='rgba(120,70,40,.16)';ctx.beginPath();ctx.ellipse(tx,ty+7,R*.4,R*.075,0,0,7);ctx.fill();
+  ctx.fillStyle='#fbf6ee';ctx.strokeStyle='#d8c7b0';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(tx,ty,R*.38,R*.085,0,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#efe5d6';ctx.beginPath();ctx.ellipse(tx,ty+1,R*.25,R*.048,0,0,7);ctx.fill();
+  // 餓圖示：盤子左邊一個小圓牌，裡面一個空碗。餓了亮起來、慢慢一脹一縮；不餓只剩淡淡的框
+  {const ix=tx-R*.62,iy=ty-2,on=CAREFX.icon,k=on?1+.07*Math.sin(t*3.2):1,rr=12*k;ctx.save();ctx.globalAlpha=on?1:.28;ctx.beginPath();ctx.arc(ix,iy,rr,0,7);ctx.fillStyle=on?'#e2764f':'rgba(255,255,255,.6)';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=on?'#b9552f':'#b9a58d';ctx.stroke();
+    ctx.fillStyle=on?'#fff':'#b9a58d';ctx.beginPath();ctx.arc(ix,iy-.5*k,6.2*k,0,Math.PI);ctx.closePath();ctx.fill();ctx.fillRect(ix-2.6*k,iy+5*k,5.2*k,1.6*k);ctx.restore()}
+  // 食物
+  if(it.st==='tray')foodBerry(tx,ty-rad,rad,Math.min(1,Math.max(0,u/.25)),0);
+  else if(it.st==='eat'){const e=Math.min(1,u/.35);foodBerry(it.x,it.y,rad*(1-.75*e),1-.5*e,it.rot)}
+  else if(it.st!=='gone'){if(it.st==='rest'||it.st==='sniff'){ctx.fillStyle='rgba(120,70,40,.2)';ctx.beginPath();ctx.ellipse(it.x,SILL.g.fl+1,rad*.9,rad*.22,0,0,7);ctx.fill()}foodBerry(it.x,it.y,rad*(it.st==='held'?1.12:1),1,it.rot)}
+  ctx.restore()};
 </script>
 </body>
 </html>

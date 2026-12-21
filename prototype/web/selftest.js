@@ -63,7 +63,7 @@
   // v2.34 熟留下來：測試不准碰使用者存的熟（chooseSlime、切背景都會寫），跑完原樣還回去
   SLP.openT = -99;   // v2.61 C1：時鐘歸零的項目不算「剛打開」（剛打開 40 秒不睡），不然量打盹的 T55 到 T57 等不到
   Object.assign(GREET, { st: '', until: -9, at: -9 }); EYE.user = -9; BRAIN.seed = 20261114;   // v2.61 C4：開頁面時的「先看你」把眼睛看哪裡排到第 3 秒左右、大腦的亂數起點也是真的亂數；時鐘歸零後每一項的頭幾秒眼睛都在看你、少抽亂數，後面整串手抖錯開（11-25：開關全關也紅 v226、v252，就是這個）
-  RAISE.noSave = true;   // 養成 A2：測試不准碰使用者養的那隻（nienie.care）
+  RAISE.noSave = true; const RAISE_ON0 = RAISE.on; RAISE.on = 0;   // 養成 A2：測試不准碰使用者養的那隻（nienie.care）；A3 起餓會改牠的樣子，舊項目一律把養成關掉，要量養成的項目（T109 起）自己打開
   IMPSV.noSave = true; const IMP0 = { tr: IMP.tr, w: IMP.w }, IMPS0 = JSON.stringify(IMPS);
   const realRandom0 = Math.random, sfxFrame0 = SFX && SFX.frame;
   if (SFX) SFX.frame = (...a) => { const r = Math.random; Math.random = realRandom0; try { return sfxFrame0.apply(SFX, a); } finally { Math.random = r; } };
@@ -3337,14 +3337,14 @@
     r.ok = !r.err && r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok; res.T108_peekaboo = r; res.PASS.peekaboo = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T109 養成版 A1「肚子的沙漏」（care.js 接進網頁；.vibe/標準清單.md「養成版 片 A1」）。按面板上真的按鈕，時鐘換成假的（不等真的時間）。
   //   a 剛開 100%、過 1 分鐘還是 100%；b 快轉 8 小時 33% 餓、再一次 0% 很餓；c 總開關關：養成關閉、快轉按不動、關著的時間不算；
-  //   d 同一個種子拉一下放手，養成開（餓到底）跟關，每一格每個點差不到 0.01 點（先空跑四次：setup 清不掉上一輪的殘留，關對關頭兩次自己就差好幾點，記在 cold；ctrl 是關對關）；e 存檔（localStorage）一個字都沒變
+  //   d 同一個種子拉一下放手，養成開（吃飽；A3 起餓了樣子會變，所以比的是吃飽的時候）跟關，每一格每個點差不到 0.01 點（先空跑四次：setup 清不掉上一輪的殘留，關對關頭兩次自己就差好幾點，記在 cold；ctrl 是關對關）；e 存檔（localStorage）一個字都沒變
   { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, R0 = { ...RAISE }, r = {}, ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
     const txt = () => $('care-read').textContent, scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
     try { let sys = 1e12; RAISE.clock = CARE.makeClock(() => sys); RAISE.st = CARE.fresh(RAISE.clock.now()); RAISE.on = 1;
       raisePanel(); r.a = [txt()]; sys += 60e3; raisePanel(); r.a.push(txt());
       r.b = []; for (let k = 0; k < 3; k++) { $('care-skip').click(); r.b.push(txt()); }
       RAISE.st = CARE.fresh(RAISE.clock.now()); $('care-on').click(); r.c = [txt()]; $('care-skip').click(); sys += 20 * CARE.HOUR; raisePanel(); r.c.push(txt()); $('care-on').click(); r.c.push(txt());
-      const arm = on => { RAISE.on = on; RAISE.st = { v: 1, full: 0, t: RAISE.clock.now() }; const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(10901); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+      const arm = on => { RAISE.on = on; RAISE.st = { v: 1, full: 1, t: RAISE.clock.now() }; const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(10901); SLIME = SLIMES.indexOf(S); curMat = S.mat;
         mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, wander: 0, morph: 0 }; setup(); impReset(); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; WANDER.next = 1e5; steps(60);
         const [x, y] = scr(globalC.xc, globalC.yc), out = []; ev('pointerdown', 1, x, y); for (let i = 1; i <= 40; i++) { ev('pointermove', 1, x + i * 2, y - i * 2); steps(1); raisePanel(); out.push(...X.slice(0, N), ...Y.slice(0, N)); } ev('pointerup', 1, x + 80, y - 80); for (let i = 0; i < 60; i++) { steps(1); out.push(...X.slice(0, N), ...Y.slice(0, N)); } return out; };
       const far = (p, q) => { let m = p.length === q.length ? 0 : 99; for (let i = 0; i < p.length && m < 99; i++) m = Math.max(m, Math.abs(p[i] - q[i])); return m; }, c1 = arm(0), c2 = arm(0); arm(0); arm(0); const A = arm(1), B = arm(0), C = arm(0); r.d = { n: A.length, cold: far(c1, c2), max: far(A, B), ctrl: far(B, C) };
@@ -3379,6 +3379,41 @@
     } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
     Object.assign(RAISE, R0); raisePanel();
     res.T110_caresave = r; res.PASS.caresave = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T111 養成版 A3 到 A5「餓的樣子、拖食物餵、牠自己去吃」（.vibe/標準清單.md「養成版 片 A3 到 A5」）。窗台、白天、芋圓、真正的預設，60 Hz，時鐘和存放處是假的，手指用真的 pointer 事件。
+  //   a 餓到底 4 秒後：樣子係數到 0.95 以上、圖示亮、身體比吃飽時矮 5% 以上、6.5 秒內看過盤子、走一步的時間是 1.4 倍以上；吃飽：係數剛好 0、圖示熄
+  //   b 餓到底，從盤子拖一顆到牠身上：手指拿到食物、碰到就吞、肚子 60%、存檔也是 60%、鼓一下、圖示熄、盤子 2.5 秒內補一顆
+  //   c 餓到底，把食物放在窗台上離牠遠的那一邊：食物掉到窗台上停住，牠 15 秒內走過去吃掉（先量到牠往食物靠近）
+  //   d 吃飽，拖到牠身上：聞一下、撥開、食物回盤子，肚子沒變、沒吃　e 吃飽，放在窗台上遠的那邊：16 秒內沒吃，食物回盤子
+  //   f 在窗台下面放手：直接回盤子　g 養成關著：按盤子拿不到食物、係數 0、不看　h 假存放處只寫過 nienie.care；真的 localStorage 一個字都沒變
+  { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, R0 = { ...RAISE }, r = {}, K = 'nienie.care', ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
+    const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+    const hgt = n => { let s = 0; for (let k = 0; k < n; k++) { steps(1); let a = 1e9, b = -1e9; for (const i of bnd) { a = Math.min(a, Y[i]); b = Math.max(b, Y[i]); } s += b - a; } return s / n; };
+    const store = { d: {}, w: [], getItem(k) { return k in this.d ? this.d[k] : null; }, setItem(k, v) { this.w.push(k); this.d[k] = String(v); } };
+    try { let sys = 1e12; RAISE.clock = CARE.makeClock(() => sys); RAISE.store = store; RAISE.noSave = false; RAISE.writable = true;
+      const arm = (full, sd, roam) => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); RAISE.on = 1; RAISE.st = { v: 1, full, t: RAISE.clock.now() }; foodReset(); CAREFX.hk = 0; CAREFX.bulgeT = -9; const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(11100 + sd); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+        mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, morph: 0, ...(roam ? {} : { wander: 0 }) }; setup(); impReset(); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; if (!roam) WANDER.next = 1e5; steps(60); };
+      const pick = () => { const [tx, ty] = foodTray(), [x, y] = scr(tx, ty - 13); ev('pointerdown', 7, x, y); steps(2); return [x, y]; };
+      const drag = (x0, y0, wx, wy, n) => { const [x1, y1] = scr(wx, wy); for (let i = 1; i <= n; i++) { ev('pointermove', 7, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); steps(1); } return [x1, y1]; };
+      const aside = () => { gaitTo(SILL.g.l, HOMEY, false); steps(480); for (const p of PROPS) if (!p.gone) p.x = Math.min(p.x, SILL.g.l + 40); return SILL.g.r - 22; };   // 牠在正中間時窗台上哪裡都碰得到牠：先請牠走到左邊，食物放最右邊
+      const put = fx => { const [tx, ty] = foodTray(), [x, y] = pick(), [xa, ya] = drag(x, y, fx, ty - 13, 8), [x1, y1] = drag(xa, ya, fx, SILL.g.fl - 30, 8); ev('pointerup', 7, x1, y1); };   // 從窗台下面繞過去再往上，路上不擦到牠
+      { arm(0, 1); steps(240); const hk = CAREFX.hk, icon = CAREFX.icon, P1 = gaitConst({}).P; let saw = false; const H1 = hgt(60); for (let i = 0; i < 390; i++) { steps(1); if (CAREFX.look && EYE.gy > .3) saw = true; }
+        RAISE.st = { v: 1, full: 1, t: RAISE.clock.now() }; steps(600); const H0 = hgt(60), P0 = gaitConst({}).P; r.a = { hk: +hk.toFixed(3), icon, saw, H1: +H1.toFixed(1), H0: +H0.toFixed(1), P: +(P1 / P0).toFixed(2), hk0: CAREFX.hk, icon0: CAREFX.icon }; r.a.ok = hk > .95 && icon && saw && H1 < H0 * .95 && P1 / P0 > 1.4 && CAREFX.hk === 0 && !CAREFX.icon; }
+      { arm(0, 2); steps(60); const n0 = FOOD.ate, [x, y] = pick(), f = fingers.get(7), held = FOOD.it.st === 'held' && !!f && f.mode === 'prop' && f.food === FOOD.it; drag(x, y, globalC.xc, globalC.yc, 14); const st1 = FOOD.it.st; steps(30); const full = RAISE.st.full, bulge = t - CAREFX.bulgeT < .6, sv = store.d[K] ? JSON.parse(store.d[K]).full : -1; ev('pointerup', 7, 0, 0); steps(150);
+        r.b = { held, st1, full: +full.toFixed(3), sv, bulge, ate: FOOD.ate - n0, icon: CAREFX.icon, st2: FOOD.it.st }; r.b.ok = held && st1 === 'eat' && Math.abs(full - .6) < 1e-6 && Math.abs(sv - .6) < 1e-5 && bulge && r.b.ate === 1 && !CAREFX.icon && FOOD.it.st === 'tray'; }
+      { arm(0, 3, true); const fx = aside(), n0 = FOOD.ate; put(fx); let rest = -1, d0 = 0, dMin = 1e9, eat = -1; for (let i = 0; i < 960 && eat < 0; i++) { steps(1); if (rest < 0 && FOOD.it.st === 'rest') { rest = i; d0 = Math.abs(globalC.xc - FOOD.it.x); } if (rest >= 0 && FOOD.it.st === 'rest') dMin = Math.min(dMin, Math.abs(globalC.xc - FOOD.it.x)); if (FOOD.ate > n0) eat = i; }
+        r.c = { rest, d0: Math.round(d0), dMin: Math.round(dMin), eat, full: +RAISE.st.full.toFixed(3) }; r.c.ok = rest >= 0 && rest < 150 && d0 > R && dMin < d0 - R * .25 && eat > rest && Math.abs(RAISE.st.full - .6) < 1e-6; }
+      { arm(1, 4); steps(30); const n0 = FOOD.ate, q0 = FOOD.refused, [x, y] = pick(); drag(x, y, globalC.xc, globalC.yc, 14); const st1 = FOOD.it.st; ev('pointerup', 7, 0, 0); const seen = new Set(); for (let i = 0; i < 240; i++) { steps(1); seen.add(FOOD.it.st); }
+        r.d = { st1, seen: [...seen].join(','), ref: FOOD.refused - q0, ate: FOOD.ate - n0, full: RAISE.st.full, st2: FOOD.it.st }; r.d.ok = st1 === 'sniff' && seen.has('flick') && seen.has('back') && r.d.ref === 1 && r.d.ate === 0 && RAISE.st.full === 1 && FOOD.it.st === 'tray'; }
+      { arm(1, 5, true); const fx = aside(), n0 = FOOD.ate; put(fx); let rest = false; for (let i = 0; i < 1080; i++) { steps(1); if (FOOD.it.st === 'rest') rest = true; if (rest && FOOD.it.st === 'tray') break; }
+        r.e = { rest, ate: FOOD.ate - n0, full: RAISE.st.full, st2: FOOD.it.st }; r.e.ok = rest && r.e.ate === 0 && RAISE.st.full === 1 && FOOD.it.st === 'tray'; }
+      { arm(0, 6); const [tx, ty] = foodTray(), [x, y] = pick(), [x1, y1] = drag(x, y, tx + 70, ty - 50, 8); ev('pointerup', 7, x1, y1); steps(2); const st1 = FOOD.it.st; steps(40); r.f = { st1, st2: FOOD.it.st, full: RAISE.st.full }; r.f.ok = st1 === 'back' && FOOD.it.st === 'tray' && RAISE.st.full === 0; }
+      { arm(0, 7); steps(120); RAISE.on = 0; pick(); steps(5); const f = fingers.get(7); r.g = { st: FOOD.it.st, food: !!(f && f.food), hk: CAREFX.hk, look: CAREFX.look, icon: CAREFX.icon }; ev('pointerup', 7, 0, 0); r.g.ok = FOOD.it.st === 'tray' && !r.g.food && CAREFX.hk === 0 && CAREFX.look === null && !CAREFX.icon; }
+      r.h = store.w.every(k => k === K) && store.w.length > 0 && ls() === ls0;
+      r.ok = r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok && r.f.ok && r.g.ok && r.h;
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
+    for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
+    Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, bulgeT: -9, look: null, icon: false }); raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
+    res.T111_feed = r; res.PASS.feed = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
     const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, pinchPuff: 0, heldBump: 0, catAsk: 0, hitJig: 0, rubArc: 0, peekaboo: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
@@ -3391,7 +3426,7 @@
   for (const k in IMPS) delete IMPS[k]; Object.assign(IMPS, JSON.parse(IMPS0)); IMP.tr = IMP0.tr; IMP.w = IMP0.w; IMPD.tr = IMP.tr; IMPD.w = IMP.w; IMPSV.noSave = false;   // v2.34：熟還回去
   if (SFX) SFX.frame = sfxFrame0;
   WALK.noSave = false; walkLoad();
-  RAISE.noSave = false;
+  RAISE.noSave = false; RAISE.on = RAISE_ON0;
   restoreClock(clock00); ({ specialUntil, releaseCount, nextSpecial } = misc00); BR.phase = misc00.ph; BR.tlPrev = misc00.tl;
   Math.random = realRandom;   // 跑完把真的亂數還給 app
   sfxPlay = origPlay; window.requestAnimationFrame = realRAF; requestAnimationFrame(frame);
