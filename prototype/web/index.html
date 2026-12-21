@@ -49,7 +49,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .view.wopen:not(.shut)~.hint{top:calc(env(safe-area-inset-top,0px) + 224px)}   /* 窗外那排展開時，提示字讓到底下 */
 .tune{max-height:calc(100vh - 210px);overflow:auto;position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));
   bottom:calc(env(safe-area-inset-bottom,0px) + 92px);background:#fff;border:2.5px solid var(--chip-line);border-radius:22px;
-  padding:14px 16px 12px;display:grid;gap:10px;z-index:5}
+  padding:14px 16px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;z-index:5}
 .tune.hidden{display:none}
 /* v2.39 手感調節台：蓋在上方天空，史萊姆留在下面邊調邊捏 */
 .feel{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 8px);
@@ -86,8 +86,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .tune small{grid-area:hint;font-size:11.5px;font-weight:500;color:var(--ink-soft)}
 .tune input[type=range]{grid-area:range;width:100%;accent-color:#2E3A2A;margin:2px 0 0}
 .tune output{grid-area:val;font-variant-numeric:tabular-nums;font-size:13px;color:var(--ink-soft)}
-.tune-actions{display:flex;gap:8px}
+.tune-actions{display:flex;gap:8px}.tune-actions button:disabled{opacity:.4}#cands{flex-wrap:wrap}
 .tune-actions button{flex:1;border:2.5px solid var(--chip-line);border-radius:999px;background:#fff;padding:8px;font-size:14px;font-weight:700;color:var(--ink)}
+.tune #cands button{flex:1 1 auto}
 .tune-actions button:first-child{background:var(--chip-on);color:var(--chip-on-ink)}
 .tune textarea{width:100%;box-sizing:border-box;font:12px ui-monospace,Menlo,monospace;border:1.5px solid #c9d3c4;border-radius:10px;padding:6px 8px;resize:none;color:var(--ink)}
 #walk-ask{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(46,58,42,.28)}
@@ -127,6 +128,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 
 <div class="tune hidden" id="tune">
   <div class="tune-head"><b>調整面板</b><span>長按「捏捏」開關</span></div>
+  <div id="care-box" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><b>養成</b><output id="care-read" style="font-weight:700"></output></div>
+    <div class="tune-actions"><button id="care-skip">快轉 8 小時</button><button id="care-on" aria-pressed="true">養成：開</button></div></div>
   <div id="sliders"></div>
   <div class="tune-actions" id="cands"><button data-c="6">候選 6 黏滯 0.03</button><button data-c="19">候選 19 凍住</button><button data-c="2">候選 2 特別回彈</button><button data-c="41">41 對照：關橫檔</button><button data-c="21">21 回家慢</button><button data-c="22">22 放手餘韻</button><button data-c="23">23 呼吸</button><button data-c="25">25 滑脫</button><button data-c="26">26 黏連</button><button data-c="27">27 局部鼓</button><button data-c="33">33 家 0.46</button><button data-c="34">34 描邊粗細</button><button data-c="27v">v2.7 對照（舊外形）</button><button data-c="212">v2.12 對照（鏡頭最遠 0.45）</button><button data-c="219">v2.19 對照（不跟手、凹痕慢、沒有印象）</button><button data-c="220">v2.20 對照（整團只跟三成五）</button><button data-c="221">v2.21 對照（不出聲）</button><button data-c="222">v2.22 對照（沒眼睛、不睡、不回節奏、跳過來）</button><button data-c="223">v2.23 對照（身體小、反應小、揉沒反應）</button><button data-c="226">v2.26 對照（有眼睛、沒觸手、不變色）</button><button data-c="225">v2.25 對照（一碰就抓、凹痕小）</button><button data-c="224">v2.24 對照（放手一閃就回去）</button></div>
   <div class="tune-actions"><button id="tm-jelly">材質：果凍</button><button id="tm-mochi">材質：麻糬</button><button id="tm-clay">材質：黏土</button></div>
@@ -139,6 +142,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <script src="sfx/engine.js"></script>
 <script src="shape.js"></script>
 <script src="windows.js"></script>
+<script src="care.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -4481,6 +4485,16 @@ const GRP61=[['皮',['skinU']],['牠怎麼記你',['rough','tapSoft','petSlow']]
   const d0=deskSync;deskSync=()=>{d0();for(const b of box.querySelectorAll('[data-68k]'))b.setAttribute('aria-pressed',String(on(mat[b.getAttribute('data-68k')])===1))};
   box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.getAttribute('data-68k');if(!k)return;mat[k]=on(mat[k])?0:1;syncSliders();deskSync();deskSave();const q=KEYS68.find(x=>x[0]===k);deskNote((q?q[1]:k)+'：'+(on(mat[k])?'開':'關')+'。')});
   deskSync()})();
+/* 養成版 A1：肚子。數字全在 care.js（純函式），這裡只管「總開關、現在幾點、拿讀數」。RAISE 是養成跟其他程式的唯一接點，後面的片都問 raiseRead()。
+   總開關不放 mat：mat 換材質會重抓，自測也會整包換掉。關著的時候時間不算（重新打開從那一刻起算）。這片不存檔，重新整理回到吃飽 */
+const RAISE=(()=>{const clock=CARE.makeClock();return{on:1,clock,st:CARE.fresh(clock.now())}})();
+function raiseRead(){if(!RAISE.on)return null;RAISE.st=CARE.advance(RAISE.st,RAISE.clock.now());return CARE.read(RAISE.st)}   // 關著回 null
+function raiseSwitch(on){on=on?1:0;if(on===RAISE.on)return;raiseRead();RAISE.on=on;if(on)RAISE.st={...RAISE.st,t:RAISE.clock.now()}}
+function raiseSkip(hours){if(RAISE.on)RAISE.clock.skip(hours*CARE.HOUR)}
+function raisePanel(){const r=raiseRead(),b=$('care-on');$('care-read').textContent=r?'肚子 '+r.fullPct+'%'+(r.label?'　'+r.label:''):'養成關閉';b.textContent='養成：'+(r?'開':'關');b.setAttribute('aria-pressed',String(!!r));$('care-skip').disabled=!r}
+$('care-skip').addEventListener('click',()=>{raiseSkip(8);raisePanel()});
+$('care-on').addEventListener('click',()=>{raiseSwitch(!RAISE.on);raisePanel()});
+setInterval(()=>{if(!$('tune').classList.contains('hidden'))raisePanel()},500);raisePanel();
 </script>
 </body>
 </html>

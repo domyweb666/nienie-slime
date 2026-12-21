@@ -3334,6 +3334,25 @@
     } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); }
     upAll(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
     r.ok = !r.err && r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok; res.T108_peekaboo = r; res.PASS.peekaboo = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T109 養成版 A1「肚子的沙漏」（care.js 接進網頁；.vibe/標準清單.md「養成版 片 A1」）。按面板上真的按鈕，時鐘換成假的（不等真的時間）。
+  //   a 剛開 100%、過 1 分鐘還是 100%；b 快轉 8 小時 33% 餓、再一次 0% 很餓；c 總開關關：養成關閉、快轉按不動、關著的時間不算；
+  //   d 同一個種子拉一下放手，養成開（餓到底）跟關，每一格每個點差不到 0.01 點（先空跑四次：setup 清不掉上一輪的殘留，關對關頭兩次自己就差好幾點，記在 cold；ctrl 是關對關）；e 存檔（localStorage）一個字都沒變
+  { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, R0 = { ...RAISE }, r = {}, ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
+    const txt = () => $('care-read').textContent, scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+    try { let sys = 1e12; RAISE.clock = CARE.makeClock(() => sys); RAISE.st = CARE.fresh(RAISE.clock.now()); RAISE.on = 1;
+      raisePanel(); r.a = [txt()]; sys += 60e3; raisePanel(); r.a.push(txt());
+      r.b = []; for (let k = 0; k < 3; k++) { $('care-skip').click(); r.b.push(txt()); }
+      RAISE.st = CARE.fresh(RAISE.clock.now()); $('care-on').click(); r.c = [txt()]; $('care-skip').click(); sys += 20 * CARE.HOUR; raisePanel(); r.c.push(txt()); $('care-on').click(); r.c.push(txt());
+      const arm = on => { RAISE.on = on; RAISE.st = { v: 1, full: 0, t: RAISE.clock.now() }; const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(10901); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+        mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, wander: 0, morph: 0 }; setup(); impReset(); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; WANDER.next = 1e5; steps(60);
+        const [x, y] = scr(globalC.xc, globalC.yc), out = []; ev('pointerdown', 1, x, y); for (let i = 1; i <= 40; i++) { ev('pointermove', 1, x + i * 2, y - i * 2); steps(1); raisePanel(); out.push(...X.slice(0, N), ...Y.slice(0, N)); } ev('pointerup', 1, x + 80, y - 80); for (let i = 0; i < 60; i++) { steps(1); out.push(...X.slice(0, N), ...Y.slice(0, N)); } return out; };
+      const far = (p, q) => { let m = p.length === q.length ? 0 : 99; for (let i = 0; i < p.length && m < 99; i++) m = Math.max(m, Math.abs(p[i] - q[i])); return m; }, c1 = arm(0), c2 = arm(0); arm(0); arm(0); const A = arm(1), B = arm(0), C = arm(0); r.d = { n: A.length, cold: far(c1, c2), max: far(A, B), ctrl: far(B, C) };
+      r.e = ls() === ls0;
+      r.ok = r.a.join() === '肚子 100%,肚子 100%' && r.b.join() === '肚子 33%　餓,肚子 0%　很餓,肚子 0%　很餓' && r.c.join() === '養成關閉,養成關閉,肚子 100%' && r.d.n > 0 && r.d.max < .01 && r.d.ctrl < .01 && r.e;
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
+    for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
+    Object.assign(RAISE, R0); raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
+    res.T109_belly = r; res.PASS.belly = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
     const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, pinchPuff: 0, heldBump: 0, catAsk: 0, hitJig: 0, rubArc: 0, peekaboo: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
