@@ -1,18 +1,66 @@
 {
-  "station": "impl",
-  "updated_at": "2026-12-16T21:10:00+08:00",
+  "station": "audit-immediate",
+  "updated_at": "2026-12-22T05:00:00+08:00",
   "updated_by": "vibe-traffic-control",
-  "note": "養成版。多米 12-16 全部放行。片 A1 進行中：引擎本體 prototype/web/care.js 寫完、node 測試 16/16；接進 index.html 和面板要等 v2.68 工作流跑完。voice-lock 延後到工作流跑完。A1 是立即驗，接完要停下來給多米驗。",
-  "pieces": { "todo": 23, "machine_verified": 0, "human_verified": 0 },
+  "note": "養成版。片 A1 接進網頁、機器驗過，等多米照 .vibe/操作清單-待驗.md 親手驗。過了做 A2（存檔）。",
+  "pieces": {
+    "todo": 22,
+    "machine_verified": 1,
+    "human_verified": 0
+  },
   "chunks": [
-    { "name": "A 牠會餓，你用手餵牠", "total": 6, "machine_done": 0, "human_verified": false, "approved": true },
-    { "name": "B 髒了揉乾淨，睏了哄牠睡", "total": 5, "machine_done": 0, "human_verified": false, "approved": true },
-    { "name": "C 放著不管會生病", "total": 3, "machine_done": 0, "human_verified": false, "approved": true },
-    { "name": "D 看得出越養越熟", "total": 2, "machine_done": 0, "human_verified": false, "approved": true },
-    { "name": "E 牠今天想要的事", "total": 3, "machine_done": 0, "human_verified": false, "approved": true },
-    { "name": "F 通知（只有 iPhone）", "total": 2, "machine_done": 0, "human_verified": false, "approved": true },
-    { "name": "G 收尾", "total": 2, "machine_done": 0, "human_verified": false, "approved": true }
+    {
+      "name": "A 牠會餓，你用手餵牠",
+      "total": 6,
+      "machine_done": 1,
+      "human_verified": false,
+      "approved": true
+    },
+    {
+      "name": "B 髒了揉乾淨，睏了哄牠睡",
+      "total": 5,
+      "machine_done": 0,
+      "human_verified": false,
+      "approved": true
+    },
+    {
+      "name": "C 放著不管會生病",
+      "total": 3,
+      "machine_done": 0,
+      "human_verified": false,
+      "approved": true
+    },
+    {
+      "name": "D 看得出越養越熟",
+      "total": 2,
+      "machine_done": 0,
+      "human_verified": false,
+      "approved": true
+    },
+    {
+      "name": "E 牠今天想要的事",
+      "total": 3,
+      "machine_done": 0,
+      "human_verified": false,
+      "approved": true
+    },
+    {
+      "name": "F 通知（只有 iPhone）",
+      "total": 2,
+      "machine_done": 0,
+      "human_verified": false,
+      "approved": true
+    },
+    {
+      "name": "G 收尾",
+      "total": 2,
+      "machine_done": 0,
+      "human_verified": false,
+      "approved": true
+    }
   ],
-  "pending_immediate_verify": [],
+  "pending_immediate_verify": [
+    "A1"
+  ],
   "skipped_gates": []
 }
