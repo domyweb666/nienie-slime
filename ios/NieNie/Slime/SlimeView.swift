@@ -50,6 +50,7 @@ final class SlimeView: UIView {
     /// 圖層: the skin's layers switched off one at a time, to read each one's cost off the frame readout
     var labLayersOff: Set<String> = [] { didSet { tintKey = .min } }
     private let circleLayer = CAShapeLayer()
+    private let careArt = CareArt()   // 養成：盤子、餓圖示、草莓
     private let gooFlatLayer = CAShapeLayer()   // the strand and the small blob for the flat skin (the jelly skin takes them into its mask)
     private var thinK = 0.0                     // C1 細絲: the rounding's shrink, eased
     private var frameDt = 1.0 / 60              // this frame's length, for that easing
@@ -218,6 +219,7 @@ final class SlimeView: UIView {
         for l in propShadowLayers + propImgLayers + [propGlowLayer] { l.contentsGravity = .resize; l.isHidden = true; layer.addSublayer(l) }   // v2.64
         propGlowLayer.compositingFilter = "screenBlendMode"   // the web adds the glow ('lighter'); where Core Animation has no such filter it is a plain blend
         layer.addSublayer(bowlFrontLayer)   // v2.28 窗台: in front of the body and the eyes
+        layer.addSublayer(careArt.layer)   // 養成：蓋在身體和碗上面
         flashLayer.backgroundColor = UIColor.white.cgColor
         flashLayer.isHidden = true
         layer.addSublayer(flashLayer)
@@ -1158,6 +1160,7 @@ final class SlimeView: UIView {
 
         drawSpecks()
         updateScene()   // v2.28 窗台
+        careArt.update(rig)   // 養成
         drawGlitter()   // v2.31 搖晃沉澱
         drawJelly(body: bodyPath(P), outline: P, z: z)   // v2.28 果凍皮
 

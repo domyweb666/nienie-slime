@@ -103,6 +103,10 @@ final class SlimeController: ObservableObject {
         }
         rig.onEvent = { [weak self] e in self?.handle(e) }
         rig.onGiftTap = { [weak self] in self?.walkAsk = true }
+        // 養成：讀自己的一格 nienie.care，掛到這隻身上
+        care.load()
+        rig.care = care
+        careRefresh()
         // v2.34 熟留下來: each slime's saved trust comes back before anything can store a 0 over it; wariness starts at 0
         savedTrust = Self.trustLoad()
         if start.trKeep >= 0.5 {
@@ -142,7 +146,10 @@ final class SlimeController: ObservableObject {
         }
         // v2.20: the impression lives for this run only; 10 min or more in the background and it is a first meeting again
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
-                                               object: nil, queue: .main) { [weak self] _ in self?.backgroundAt = Date() }
+                                               object: nil, queue: .main) { [weak self] _ in
+            self?.backgroundAt = Date()
+            self?.care.save()   // 養成：進背景存一次
+        }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             guard let self, let at = self.backgroundAt else { return }
@@ -180,6 +187,34 @@ final class SlimeController: ObservableObject {
         p.coreSoft = coreSoft ? 1 : 0; p.edgeClean = edgeClean ? 1 : 0   // v2.61b
         batch.apply(to: &p)   // v2.61
         return p
+    }
+
+    // MARK: - 養成（網頁面板的「養成」那一塊）
+
+    private let care = CareLayer()
+    struct CarePanel: Equatable { var text = ""; var on = true; var note = "" }
+    @Published private(set) var carePanel = CarePanel()
+    private var careClock = 0.0
+
+    func careSkip() { care.skip(hours: 8); careRefresh() }
+    func careRefill() { care.refill(); careRefresh() }
+    func careToggle() { care.setOn(!care.on); careRefresh() }
+
+    /// 有變才發佈，免得整個畫面每半秒重畫
+    private func careRefresh() {
+        var p = CarePanel()
+        if let r = care.read() {
+            p.text = "肚子 \(r.fullPct)%" + (r.label.isEmpty ? "" : "　" + r.label)
+        } else {
+            p.text = "養成關閉"
+        }
+        p.on = care.on
+        switch care.status {
+        case .newer: p.note = "這份存檔是比較新的版本存的，這次不會存。"
+        case .bad: p.note = "原本的存檔讀不出來，已經留一份備份，從吃飽重新開始。"
+        case .empty, .ok: p.note = ""
+        }
+        if p != carePanel { carePanel = p }
     }
 
     // MARK: - Events → sound + haptics (same event, same frame)
@@ -272,6 +307,8 @@ final class SlimeController: ObservableObject {
 
     /// Called by the slime view once per display frame, after the rig stepped.
     func frame(dt: Double) {
+        careClock += dt
+        if careClock >= 0.5 { careClock = 0; careRefresh() }   // 養成讀數（網頁面板的 500 毫秒）
         if brainHud {   // v2.67 「牠在想什麼」：只讀 rig，不改牠
             brainHudClock += dt
             if brainHudClock >= 0.2 { brainHudClock = 0; brainSeen.read = rig.brainRead() }
@@ -1123,6 +1160,7 @@ final class SlimeController: ObservableObject {
     @Published var labGrey = false {
         didSet {
             guard labGrey != oldValue else { return }
+            care.grey = labGrey
             sound.muted = soundMode == 2 || labGrey
             haptics.enabled = !labGrey
             if labGrey { sound.stopAll(); haptics.stopContinuous() }

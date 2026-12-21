@@ -1025,6 +1025,7 @@ final class SlimeRig {
         var clD0: Double? = nil   // v2.36 黏牆: the finger's distance from the wall when it took hold; the pull is measured from there
         enum Mode { case grab, push, none, stroke }   // v2.26 F6 stroke: sliding over it, nothing pinned
         var propK = -1, hangN: String? = nil      // v2.64 擺飾變真: this finger holds props[propK] or the hanging one named hangN (mode .none, the web's 'prop')
+        var food = false          // 養成：這根手指拿著食物（mode .none，網頁的 f.food）
         var ax, ay, x, y, fx, fy: Double            // anchor, chase target, lagged effective position
         var slx = 0.0, sly = 0.0, slLX = Double.nan, slLY = Double.nan   // v2.48 手指讓: how far the effective position has given way to the limits, and last frame's x, y (moving back takes it up again)
         var tgx = 0.0, tgy = 0.0, lagK = 1.0         // v2.38: this frame's target for (fx, fy) and the chase rate; chased after pairStep
@@ -1077,6 +1078,8 @@ final class SlimeRig {
         }
     }
     private(set) var fingers: [ObjectIdentifier: Finger] = [:]
+    /// 養成那一層（CareLayer.swift）。只有 app 那一隻有；沒掛上、關著或吃飽時，下面每個接點都跟沒有一樣
+    var care: CareLayer?
 
     init(params: FeelParams) {
         self.params = params
@@ -2496,6 +2499,7 @@ final class SlimeRig {
         }
         if let old = fingers[id], old.sticking { release(id, quiet: true) }   // 候選 26: the same touch object came back while stuck
         var grab = allowed && (insideBody(x, y) || nearBody(x, y, R * 0.22))
+        if !grab && allowed, let care, care.down(self, id: id, x: x, y: y, sx: sx, sy: sy) { return }   // 養成：手指落在食物上就拿食物；落在身體裡照舊抓牠
         if sillOn, let g = sillG {   // v2.30: behind the bowl or outside, the bowl, the frame and the wall are in front of it; 走路: a tap on the gift stone asks instead of grabbing
             if sillPlane != .room {
                 if !noBowl && sx > g.bx - g.bw / 2 && sx < g.bx + g.bw / 2 && sy > g.by + g.bh * 0.1 && sy < g.fl { grab = false }
@@ -2915,6 +2919,7 @@ final class SlimeRig {
 
     private func release(_ id: ObjectIdentifier, quiet: Bool) {
         guard let f = fingers.removeValue(forKey: id) else { return }
+        if f.food { f.food = false; care?.release(self, id: id, vx: f.vxS, vy: f.vyS) }   // 養成：放開食物
         if f.propK >= 0 { propRelease(f) }   // v2.64 擺飾變真 (web releaseFinger: propRelease, hangRelease)
         if f.hangN != nil { hangRelease(f) }
         if f.mode == .grab {
@@ -3073,6 +3078,7 @@ final class SlimeRig {
         for (id, f) in fingers where f.sticking && t >= f.releaseAt { release(id, quiet: false) }
 
         updateCam(dt)
+        care?.step(self, dt: dt)   // 養成：餓的程度、食物（網頁 CAREFX.step）
         for f in fingers.values where f.mode == .grab {
             if f.reach { reachGrab(f) }
             else if let n = f.reachN, n <= f.mem.count, hypot(f.rawX - f.ax, f.rawY - f.ay) < R * 0.25 {   // v2.24: back near the start, the strip lets go
@@ -3693,6 +3699,11 @@ final class SlimeRig {
             let u = t - rubvSpT
             let e: Double = u < 0 ? 0 : (u < 0.3 ? u / 0.3 : (u < Self.rubvSpread ? 1 : max(0, 1 - (u - Self.rubvSpread) / 0.5)))
             posX *= 1 + 0.05 * e; posY *= 1 - 0.06 * e
+        }
+        if let care {   // 養成：餓了扁一點（餓到底寬 ×1.07 高 ×0.88）；吞下去鼓一下，0.6 秒
+            if care.hk > 0 { posX *= 1 + 0.07 * care.hk; posY *= 1 - 0.12 * care.hk }
+            let u: Double = t - care.bulgeT
+            if u >= 0 && u < 0.6 { let e: Double = sin(.pi * u / 0.6); posX *= 1 + 0.07 * e; posY *= 1 + 0.05 * e }
         }
         if raE1 > 0 || raE2 > 0 {   // v2.68 P9 rubArc: the first stage wider and lower, the second more (width times height about 1: not fighting the area pressure; into psm, clay does not remember it)
             let a = raE1 * raE1 * (3 - 2 * raE1), b = raE2 * raE2 * (3 - 2 * raE2)
@@ -5682,8 +5693,11 @@ final class SlimeRig {
     private func gaitConst() -> (P: Double, c: Double, tau: Double, sd: Double, kA: Double) {
         let rm = reduceMotion
         if gaitClimb { return (1.15 * (rm ? 2 : 1), 0.32 * (rm ? 2 : 1), 0.36 * (rm ? 2 : 1), 0.34 * R * (rm ? 0.5 : 1), 0.15 * (rm ? 0.5 : 1)) }   // v2.30: climbing out of the bowl, slower and shorter strokes
-        return ((gaitDash ? 0.62 : 1.1) * (rm ? 2 : 1), (gaitDash ? 0.15 : 0.25) * (rm ? 2 : 1), (gaitDash ? 0.24 : 0.35) * (rm ? 2 : 1),
-                (gaitDash ? 0.8 : 0.5) * R * (rm ? 0.5 : 1) * (1 + 0.3 * exLevel()) * (1 + 0.2 * brainM), (gaitDash ? 0.17 : 0.12) * (rm ? 0.5 : 1))   // v2.63 心情: a good mood, longer strides
+        let hk: Double = care?.hk ?? 0   // 養成：餓了一步比較久、比較短
+        let slowK: Double = 1 + 0.5 * hk, shortK: Double = 1 - 0.3 * hk
+        let P: Double = (gaitDash ? 0.62 : 1.1) * (rm ? 2 : 1) * slowK
+        let sd: Double = (gaitDash ? 0.8 : 0.5) * R * (rm ? 0.5 : 1) * (1 + 0.3 * exLevel()) * (1 + 0.2 * brainM)   // v2.63 心情: a good mood, longer strides
+        return (P, (gaitDash ? 0.15 : 0.25) * (rm ? 2 : 1), (gaitDash ? 0.24 : 0.35) * (rm ? 2 : 1), sd * shortK, (gaitDash ? 0.17 : 0.12) * (rm ? 0.5 : 1))
     }
     /// v2.50 場景聲: one per stroke. Climbing (a climb route, lifting itself, on the frame) sounds like climbing, otherwise crawling on the sill.
     private func gaitSfx() {
@@ -7685,6 +7699,7 @@ final class SlimeRig {
         else if echoSt != 0 { o = tow(echoX, echoY) }
         else if greetWait && greetOpen { o = (0, 0.9) } else if t < greetUntil { o = (0, 0) }   // v2.63 C4: falling (opened), it looks down; landed, it turns to you
         else if t < drLookT && !slpOn && drOn { o = tow(drLX, drLY) }   // v2.64 擺飾變真 (web v2.46): something moved or rang: it looks there
+        else if let see = care?.look, !slpOn { o = tow(see.x, see.y) }   // 養成：餓了偶爾看盤子；食物在外面時看食物
         else if t < eyeUser || slpOn { o = (0, 0) }
         else if escOn { o = tow(escDX, escDY) }
         else if gaitOn { o = (cos(gaitH), sin(gaitH)) }
@@ -9747,4 +9762,36 @@ extension SlimeRig {
     }
     // P4 eyeBig (web eyeBigF)
     fileprivate func eyeBigF() -> Double { params.eyeBig >= 0.5 ? max(1, params.eyeBigK) : 1 }
+}
+
+// MARK: - 養成接點：CareLayer 要看的、要做的。放在這個檔才碰得到 private
+
+extension SlimeRig {
+    var careNow: Double { t }
+    var careCentre: (x: Double, y: Double)? { clusters.indices.contains(gi) ? (clusters[gi].xc, clusters[gi].yc) : nil }
+    var careAsleep: Bool { slpOn }
+    var careAir: Bool { sillAir }
+    /// 沒有手指、不在手上、不在進場、不在空中
+    var careCalm: Bool { fingers.isEmpty && !sillGrab && !introOn && !sillAir }
+    /// 在窗台上、不在碗裡、沒在走路線、沒在跳、沒在逃
+    var careCanWalk: Bool { sillPlane == .room && !sillInBowl && sillRoute == nil && sillHop == nil && !escOn }
+    var careGravity: Double { R * sillGrav }
+
+    func careTouches(_ x: Double, _ y: Double, _ rad: Double) -> Bool { insideBody(x, y) || nearBody(x, y, rad) }
+    func careWake() { wake(false) }
+    /// 自己走到窗台上的那個位置（睡著就先醒）
+    func careWalk(to x: Double) {
+        slpLastAny = t
+        if slpOn { wake(false) }
+        gaitTo(sillClampX(x), homeY, dash: false)
+    }
+    func careVoice(_ kind: String, _ gain: Double) { voice(kind, gain) }
+    func careLookAtYou(_ seconds: Double) { eyeUser = t + seconds }
+    /// 拿著食物的手指：不抓、不推身體
+    func careHold(_ id: ObjectIdentifier, x: Double, y: Double, sx: Double, sy: Double) {
+        let f = Finger(x: x, y: y, mode: .none, time: t)
+        f.sx = sx; f.sy = sy
+        f.food = true
+        fingers[id] = f
+    }
 }

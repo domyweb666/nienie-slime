@@ -25,6 +25,8 @@ struct TunePanel: View {
                     .foregroundStyle(Palette.inkSoft)
             }
 
+            careBlock   // 養成（網頁面板最上面那一塊）
+
             // readout: real frame rate, worst frame, dropped frames, main-thread work, finger contact radius, audio buffer
             Text(controller.hudText)
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
@@ -174,6 +176,29 @@ struct TunePanel: View {
         .background(RoundedRectangle(cornerRadius: 22).fill(.white)
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.ink, lineWidth: 2.5)))
         .frame(maxWidth: 460)
+    }
+
+    /// 養成：讀數、快轉 8 小時、回到吃飽、總開關（網頁面板同一塊）
+    private var careBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("養成").font(.rounded(14, .heavy))
+                Spacer()
+                Text(controller.carePanel.text).font(.rounded(14))
+            }
+            HStack(spacing: 6) {
+                chip("快轉 8 小時", enabled: controller.carePanel.on) { controller.careSkip() }
+                chip("回到吃飽", enabled: controller.carePanel.on) { controller.careRefill() }
+                chip(controller.carePanel.on ? "養成：開" : "養成：關", on: controller.carePanel.on) { controller.careToggle() }
+                Spacer(minLength: 0)
+            }
+            if !controller.carePanel.note.isEmpty {
+                Text(controller.carePanel.note)
+                    .font(.rounded(11, .medium))
+                    .foregroundStyle(Palette.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     /* v2.64 這一批（v2.64）盲比（BATCH3 第 8 項之 7；規劃「開關和比法」：iPhone 放「甲」「乙」兩顆大鈕，哪邊是新的不寫，手放開再切）。
