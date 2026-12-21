@@ -642,7 +642,7 @@ let tLife=0,releaseCount=0,nextSpecial=0,specialUntil=-1;   // 候選 19 的活�
 const WANDER={dx:0,dy:0,sx:0,sy:0,p:0,T:1,vx:0,vy:0,next:3,moving:false};
 // 養成版 A3 到 A5：養成那一層（檔尾的 RAISE、FOOD）只透過這個物件碰前面的程式。hk 餓的樣子 0 到 1（0 時下面每個接點都乘 1，跟 v2.68 逐點相同）；bulgeT 吞下去鼓一下；
 // look 眼睛要看的地方 [x,y]；down、release、step、draw 由養成那一層掛上來，養成關著時全部不作用
-const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑
+const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null,shakeT:-9};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑；B3：shakeT 洗乾淨那一刻抖一下
 const PINCH={a:-1,b:-1,d0:1,next:.6};   // 第 24 條 兩指捏：起始距離與下一個 squish 門檻
 const BR={phase:0,tlPrev:0,amp:1,wave:0,deepAt:-99,grabStart:-1,jw:0,lift:0};   // jw：水母收縮量 0..1；lift：收縮推上去的高度（點）
 // 偽足（2026-11-01 多米：觸手會收回去，又從上面長出來；形變自由度很大、沒有固定形狀）：
@@ -1856,6 +1856,7 @@ function substep(dt,L,Lamp,tl){   // L：管速率類（搖、抖、遊走的門
     {const ms=BRMS(),g=Math.max(0,ms),b=Math.max(0,-ms);POSX*=(1-.02*g)*(1+.04*b);POSY*=(1+.04*g)*(1-.05*b)}}   // v2.42 心情：好的時候挺一點，差的時候扁一點
   if(RUBV.spT>-9){const u=t-RUBV.spT,e=u<0?0:u<.3?u/.3:u<RUBVK.spread?1:Math.max(0,1-(u-RUBVK.spread)/.5);POSX*=1+.05*e;POSY*=1-.06*e}   // v2.63 C6 rubVary：多攤 2 秒（只有 rubVary 1 才會設 spT）
   if(CAREFX.hk>0){POSX*=1+.07*CAREFX.hk;POSY*=1-.12*CAREFX.hk}   // 養成 A3：餓了扁一點（餓到底寬 ×1.07 高 ×0.88）
+  {const u=t-CAREFX.shakeT;if(u>=0&&u<.7){const e=Math.sin(u*37.7)*(1-u/.7);POSX*=1+.08*e;POSY*=1-.08*e}}   // 養成 B3：洗乾淨抖一下，0.7 秒
   {const u=t-CAREFX.bulgeT;if(u>=0&&u<.6){const e=Math.sin(Math.PI*u/.6);POSX*=1+.07*e;POSY*=1+.05*e}}   // 養成 A4：吞下去鼓一下，0.6 秒
   if(RA.e1>0||RA.e2>0){const a=RA.e1*RA.e1*(3-2*RA.e1),b=RA.e2*RA.e2*(3-2*RA.e2);POSX*=1+RAK.w1*a+RAK.w2*b;POSY*=1-RAK.h1*a-RAK.h2*b}   // v2.68 P9 rubArc：第 1 段寬 ×1.11 高 ×0.91、第 2 段再寬 ×1.10 高 ×0.92（規格 1.08／0.93、1.07／0.94，畫面量只有 2.3、4.2 毫米，不到 2.5、5，加大一點；寬高乘積約 1）
   if(TCH.puffE>0){POSY*=1+TCH.puffE;POSX/=1+.5*TCH.puffE}{const pe=poseEval();if(pe){POSX*=pe[0];POSY*=pe[1]}}   // v2.68 P3：連點憋著挺高；posePulse 排的比例（連點結局，P8、P9 也用）
@@ -4581,7 +4582,27 @@ CAREFX.draw=()=>{if(!foodLive())return;const it=FOOD.it,[tx,ty]=foodTray(),v=vie
   else if(it.st!=='gone'){if(it.st==='rest'||it.st==='sniff'){ctx.fillStyle='rgba(120,70,40,.2)';ctx.beginPath();ctx.ellipse(it.x,SILL.g.fl+1,rad*.9,rad*.22,0,0,7);ctx.fill()}foodBerry(it.x,it.y,rad*(it.st==='held'?1.12:1),1,it.rot)}
   ctx.restore()};
 /* 養成版 B2 到 B4：髒斑、揉乾淨、睏和哄睡（.vibe/標準清單.md「養成版 組塊 B」）。跟上面食物那一層一樣，只在窗台場景、養成開著時作用（foodLive）。
-   B2 髒斑：6 塊，位置用這隻的種子決定（自己的亂數，不抽 Math.random），綁在身體粒子上，身體變形它跟著變。每一塊多濃是 RAISE.st.dirt 的那一格。 */
+   B2 髒斑：6 塊，位置用這隻的種子決定（自己的亂數，不抽 Math.random），綁在身體粒子上，身體變形它跟著變。每一塊多濃是 RAISE.st.dirt 的那一格。
+   B3 揉乾淨：手指在斑上、輕、而且在動，那一塊淡掉（整塊約 2.4 秒）。點一下、按著不動、用力扯都不算。全部揉掉：抖一下、亮一下、開心、馬上存檔。 */
+const WASHK={sec:2.4,warm:.15,move:.25,max:4,reach:.3,flash:1.2};
+const WASH={on:false,cleanT:-9,n:0};   // on 這一幀有沒有在洗；cleanT 上次整隻洗乾淨；n 洗乾淨幾次
+// 身體上的手指：抓著、摸著、按著。回 true 表示這根現在是「輕的」（沒在扯、沒甩很快）。速度用螢幕座標算（鏡頭自己動不算在手上），放在 f.care
+function careTouch(f,dt){if(f.food||f.prop||f.hang||f.sx==null)return false;
+  let c=f.care;if(!c)c=f.care={x:f.sx,y:f.sy,v:0,rub:0};
+  c.v+=(Math.hypot(f.sx-c.x,f.sy-c.y)/CAM.z/Math.max(1e-4,dt)-c.v)*(1-Math.exp(-dt/.12));c.x=f.sx;c.y=f.sy;
+  return c.v<R*WASHK.max&&!tickOn()&&(f.mode==='grab'?SB(f)<.6:insideBody(f.x,f.y))}
+// 手指下面是哪一塊斑（沒有回 -1）
+function dirtUnder(x,y){const d=RAISE.st.dirt;let best=-1,bd=R*WASHK.reach;d.forEach((v,k)=>{if(v<.05||!DIRT.pts[k])return;for(const i of DIRT.pts[k]){if(i>=N)continue;const q=Math.hypot(X[i]-x,Y[i]-y);if(q<bd){bd=q;best=k}}});return best}
+function washStep(dt){const was=WASH.on;WASH.on=false;if(WASH.cleanT>t+.5)WASH.cleanT=-9;if(CAREFX.shakeT>t+.5)CAREFX.shakeT=-9;
+  if(!foodLive())return;
+  let wiped=false;
+  for(const f of fingers.values()){const gentle=careTouch(f,dt),c=f.care;if(!c)continue;
+    if(!(gentle&&c.v>R*WASHK.move)){c.rub=Math.max(0,c.rub-dt);continue}
+    c.rub=Math.min(1,c.rub+dt);if(c.rub<WASHK.warm)continue;
+    const k=dirtUnder(f.x,f.y);if(k<0)continue;
+    const q=CARE.wash(RAISE.st,RAISE.clock.now(),k,dt/WASHK.sec);RAISE.st=q.st;WASH.on=true;if(q.st.dirt[k]<.05){RAISE.st=CARE.wash(RAISE.st,RAISE.clock.now(),k,1).st;wiped=true}}
+  if((wiped||WASH.on)&&!RAISE.st.dirt.some(v=>v>=.05)){RAISE.st=CARE.wash(RAISE.st,RAISE.clock.now(),-1).st;WASH.on=false;WASH.n++;WASH.cleanT=t;CAREFX.shakeT=t;EYE.user=t+1.6;MOOD.happyT=t;voice.last=-9;voice('happy',.7);sfxPlay('ding',.4);raiseSave()}
+  else if(wiped||was&&!WASH.on)raiseSave()}   // 揉掉一塊、或手停下來：存一次（揉到一半關掉也記得）
 const DIRT={key:'',pts:[],n:0};
 const DIRTK={spot:[[-.46,.24],[.44,.36],[.14,-.5],[-.16,.5],[.56,-.14],[-.5,-.3]],jit:.07,r:.2,col:[118,88,56],dull:[104,92,78]};
 function dirtPick(){const key=SLIMES[SLIME].id+':'+N;if(DIRT.key===key)return;DIRT.key=key;
@@ -4590,8 +4611,10 @@ function dirtPick(){const key=SLIMES[SLIME].id+':'+N;if(DIRT.key===key)return;DI
   DIRT.pts=DIRTK.spot.map(([u,v])=>{const x=R*(u+DIRTK.jit*(2*rnd()-1)),y=R*(v+DIRTK.jit*(2*rnd()-1)),a=rnd()*6.283;return[near(x,y),near(x+R*.13*Math.cos(a),y+R*.13*Math.sin(a)),near(x+R*.12*Math.cos(a+2.4),y+R*.12*Math.sin(a+2.4))]})}
 CAREFX.paint=P=>{DIRT.n=0;if(!foodLive())return;const d=RAISE.st.dirt;if(!d||DIRT.pts.length!==d.length)return;
   let sum=0;for(const v of d)sum+=v;const avg=sum/d.length;
-  if(!d.some(v=>v>=.05))return;
+  const u=t-WASH.cleanT,flash=u>=0&&u<WASHK.flash?Math.sin(Math.PI*u/WASHK.flash):0;
+  if(!flash&&!d.some(v=>v>=.05))return;
   ctx.save();fxClip(P);
+  if(flash)fxBlob(globalC.xc-R*.15,globalC.yc-R*.2,R*1.5,[255,255,255],.6*flash);   // 洗乾淨那一刻亮一下
   // 整隻蒙一層灰灰的：越髒越暗，洗掉就亮回來
   ctx.globalAlpha=.16*avg;ctx.fillStyle=`rgb(${DIRTK.dull.join()})`;jelPath(ctx,P);ctx.fill();ctx.globalAlpha=1;
   const c=DIRTK.col;
@@ -4601,7 +4624,7 @@ CAREFX.paint=P=>{DIRT.n=0;if(!foodLive())return;const d=RAISE.st.dirt;if(!d||DIR
     ctx.fillStyle=`rgba(${c[0]-30},${c[1]-26},${c[2]-18},${.55*v})`;
     for(const [i,j,q,w] of [[p[0],p[1],.45,.2],[p[0],p[2],.7,.14],[p[1],p[2],.3,.17],[p[0],p[1],1.25,.11]]){ctx.beginPath();ctx.arc(X[i]+(X[j]-X[i])*q,Y[i]+(Y[j]-Y[i])*q,r*w,0,6.2832);ctx.fill()}});
   ctx.restore()};
-{const s0=CAREFX.step;CAREFX.step=dt=>{s0(dt);if(foodLive())dirtPick()}}
+{const s0=CAREFX.step;CAREFX.step=dt=>{s0(dt);if(foodLive())dirtPick();washStep(dt)}}
 </script>
 </body>
 </html>
