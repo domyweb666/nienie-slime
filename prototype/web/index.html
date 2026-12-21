@@ -642,7 +642,7 @@ let tLife=0,releaseCount=0,nextSpecial=0,specialUntil=-1;   // 候選 19 的活�
 const WANDER={dx:0,dy:0,sx:0,sy:0,p:0,T:1,vx:0,vy:0,next:3,moving:false};
 // 養成版 A3 到 A5：養成那一層（檔尾的 RAISE、FOOD）只透過這個物件碰前面的程式。hk 餓的樣子 0 到 1（0 時下面每個接點都乘 1，跟 v2.68 逐點相同）；bulgeT 吞下去鼓一下；
 // look 眼睛要看的地方 [x,y]；down、release、step、draw 由養成那一層掛上來，養成關著時全部不作用
-const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null,shakeT:-9};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑；B3：shakeT 洗乾淨那一刻抖一下
+const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null,shakeT:-9,sk:0,yawn:0,abed:false,woke:null};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑；B3：shakeT 洗乾淨那一刻抖一下；B4：sk 睏的樣子 0 到 1、yawn 呵欠開多大 0 到 1、abed 哄睡的那一覺、woke 牠醒了就叫一聲（全是 0／false 時跟以前一樣）
 const PINCH={a:-1,b:-1,d0:1,next:.6};   // 第 24 條 兩指捏：起始距離與下一個 squish 門檻
 const BR={phase:0,tlPrev:0,amp:1,wave:0,deepAt:-99,grabStart:-1,jw:0,lift:0};   // jw：水母收縮量 0..1；lift：收縮推上去的高度（點）
 // 偽足（2026-11-01 多米：觸手會收回去，又從上面長出來；形變自由度很大、沒有固定形狀）：
@@ -1857,6 +1857,7 @@ function substep(dt,L,Lamp,tl){   // L：管速率類（搖、抖、遊走的門
   if(RUBV.spT>-9){const u=t-RUBV.spT,e=u<0?0:u<.3?u/.3:u<RUBVK.spread?1:Math.max(0,1-(u-RUBVK.spread)/.5);POSX*=1+.05*e;POSY*=1-.06*e}   // v2.63 C6 rubVary：多攤 2 秒（只有 rubVary 1 才會設 spT）
   if(CAREFX.hk>0){POSX*=1+.07*CAREFX.hk;POSY*=1-.12*CAREFX.hk}   // 養成 A3：餓了扁一點（餓到底寬 ×1.07 高 ×0.88）
   {const u=t-CAREFX.shakeT;if(u>=0&&u<.7){const e=Math.sin(u*37.7)*(1-u/.7);POSX*=1+.08*e;POSY*=1-.08*e}}   // 養成 B3：洗乾淨抖一下，0.7 秒
+  if(CAREFX.yawn>0){POSY*=1+.06*CAREFX.yawn;POSX*=1-.035*CAREFX.yawn}   // 養成 B4：打呵欠身體伸一下
   {const u=t-CAREFX.bulgeT;if(u>=0&&u<.6){const e=Math.sin(Math.PI*u/.6);POSX*=1+.07*e;POSY*=1+.05*e}}   // 養成 A4：吞下去鼓一下，0.6 秒
   if(RA.e1>0||RA.e2>0){const a=RA.e1*RA.e1*(3-2*RA.e1),b=RA.e2*RA.e2*(3-2*RA.e2);POSX*=1+RAK.w1*a+RAK.w2*b;POSY*=1-RAK.h1*a-RAK.h2*b}   // v2.68 P9 rubArc：第 1 段寬 ×1.11 高 ×0.91、第 2 段再寬 ×1.10 高 ×0.92（規格 1.08／0.93、1.07／0.94，畫面量只有 2.3、4.2 毫米，不到 2.5、5，加大一點；寬高乘積約 1）
   if(TCH.puffE>0){POSY*=1+TCH.puffE;POSX/=1+.5*TCH.puffE}{const pe=poseEval();if(pe){POSX*=pe[0];POSY*=pe[1]}}   // v2.68 P3：連點憋著挺高；posePulse 排的比例（連點結局，P8、P9 也用）
@@ -2536,7 +2537,7 @@ function brainStep(dt,engaged){const B=BRAIN;if(!BRon()){if(B.hudOn)brainHud(fal
   if(engaged){B.s-=dt/(MOOD.c>.2?4:10);B.q-=dt/8}   // 被你碰著：想被摸退掉（輕揉退得快），注意力在你手上
   else if(!SLP.on&&!document.hidden)B.s+=dt/45*IMP.tr/(mat.e4Mul||1);   // 沒被碰：熟的才會想你；芋圓怕生，不熟時幾乎不漲
   B.z=cl(B.z);B.q=cl(B.q);B.s=cl(B.s);B.e=cl(B.e);
-  if(SLP.on&&B.z<=.02&&idleT>3){B.selfWake++;wake(false,true)}   // 睡飽了自己醒（v2.40 要你碰牠才醒）
+  if(SLP.on&&B.z<=.02&&idleT>3&&!CAREFX.abed){B.selfWake++;wake(false,true)}   // 睡飽了自己醒（v2.40 要你碰牠才醒）
   if(brainAtHome())B.homeAt=t;
   B.act=DR.push?'推東西':SLP.on?'睡覺':B.pre&&B.pre.k==='sleep'?'想睡了':(B.pre&&B.pre.k==='greet')||B.want==='greet'?'看著你':ESC.on?'逃跑':engaged?'被你碰著':SG.on?'招牌：'+(sgDef()||{}).name:E4.on?'來找你':LURE.on?'注意你的手指':ECHO.st!=='idle'?'回你的節奏':LIFE.st==='look'?'張望':(LIFE.st==='go'||LIFE.st==='arrive'||GAIT.on||(SILL.on&&SILL.route))?'走':'休息';
   brainHud(mat.brainHud>=.5)}
@@ -2960,6 +2961,7 @@ function eyeStep(dt){if(!(mat.eyes>=.5)||!EYE.L.length)return;
   if(g)open=Math.min(open,t-g.tDown<.3?.55:.8);
   if(SNW.k>.02&&!g)open=Math.min(open,1-.85*SNW.k*Math.min(1,Math.max(0,(SNW.cloud-.06)/.3)));   // v2.31 沉澱時閉著眼帶你呼吸，清了才睜開
   {const u=t-FLN.t0;if(FLN.amp>.02&&u>=0&&u<.22&&ECHO.st!=='play')open=Math.min(open,.3)}
+  if(CAREFX.yawn>0)open=Math.min(open,1-CAREFX.yawn);   // 養成 B4：打呵欠眼睛瞇起來
   if(BRAIN.pre&&BRAIN.pre.k==='sleep'&&BRon())open=Math.min(open,.45);   // v2.42 前兆：要睡了，眼睛半閉
   if(PK.on||IMP.w>.5||MOOD.scare>.3||t-SLP.wakeT<.8&&!SLP.slow||BRM()<-.35||(DRon()&&drRecent(DR.wideT,.8)))wide=1.18;
   {const u=t-EYE.pulse;if(u>=0&&u<.15)wide*=1+.15*Math.sin(Math.PI*u/.15)}
@@ -2997,12 +2999,15 @@ function drawEyes(col){if(!(mat.eyes>=.5)||!EYE.L.length)return;
     if(EYE.mode==='squeeze'){const a=-sd;ctx.beginPath();ctx.moveTo(x+a*ew*.9,y-eh*.55);ctx.lineTo(x-a*ew*.8,y);ctx.lineTo(x+a*ew*.9,y+eh*.55);ctx.stroke();continue}
     const h=eh*EYE.openD*EYE.wideD*EYE.blink,w=ew*EYE.wideD;
     if(h<w*.35){ctx.beginPath();ctx.moveTo(x-w,y);ctx.lineTo(x+w,y);ctx.stroke();continue}
+    if(CAREFX.sk>.05){const q=Math.min(1,CAREFX.sk*2),lid=y-h*(1-1.05*q);ctx.save();ctx.beginPath();ctx.rect(x-w*2,lid,w*4,h*2);ctx.clip();ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();   // 養成 B4：眼皮半閉，上面蓋掉、壓一條眼皮線
+      if(h>w*.7){ctx.fillStyle='#FFFFFF';ctx.beginPath();ctx.arc(x-w*.32,y+h*.28,w*.2,0,Math.PI*2);ctx.fill()}ctx.restore();ctx.beginPath();ctx.moveTo(x-w*1.35,lid);ctx.lineTo(x+w*1.35,lid);ctx.stroke();continue}
     ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();
-    if(h>w*.7){ctx.fillStyle='#FFFFFF';ctx.beginPath();ctx.arc(x-w*.32,y-h*.4,w*.34,0,Math.PI*2);ctx.fill()}}}
+    if(h>w*.7){ctx.fillStyle='#FFFFFF';ctx.beginPath();ctx.arc(x-w*.32,y-h*.4,w*.34,0,Math.PI*2);ctx.fill()}}
+  if(CAREFX.yawn>.03){ctx.fillStyle=ink;ctx.beginPath();ctx.ellipse((lx+rx)/2,(ly+ry)/2+eh*2,S*.02+S*.05*CAREFX.yawn,S*.09*CAREFX.yawn,0,0,Math.PI*2);ctx.fill()}}   // 養成 B4：呵欠的嘴
 // v2.61 C4（greetLook，多米：打開、切回來都先看你）：打開、換隻等落地（窗台），切回來等 0.35 秒，轉過來看你、眨一下，看完再做別的。跟離開多久無關。睡著就慢慢醒（不出聲）。碰牠就不看了。不出聲、不動身體，只有眼睛
 const GREET={st:'',open:false,at:-9,t0:-9,until:-9,blurT:-9,air:false},GREETK={land:.15,back:.35,look:1.4,blink:.25,max:8};
 function greetArm(open){if(!(mat.greetLook>=.5&&mat.life2>=.5&&mat.eyes>=.5)||fingers.size||GREET.st==='wait')return;Object.assign(GREET,{st:'wait',open,t0:t,until:-9,air:false,at:open?-9:t+GREETK.back});
-  if(!open&&SLP.on)wake(false,true,true)}
+  if(!open&&SLP.on&&!CAREFX.abed)wake(false,true,true)}
 function greetStep(){const G=GREET;if(G.st!=='wait')return;
   if(!(mat.greetLook>=.5)||fingers.size||t<G.t0||t-G.t0>GREETK.max){G.st='';return}
   if(G.open&&G.at<0){if(SILL.on&&(SILL.air||SILL.route)||INTRO.on||SWIM.on){G.air=true;return}if(SILL.on&&!G.air&&t-G.t0<.1)return;G.at=t+GREETK.land}   // 打開：落地那一刻起算
@@ -3016,11 +3021,11 @@ const OPENJ={s:40,n:.8};
 function sleepTry(){if(!IV3('sleep')||SLP.on)return false;
   if(idleSec()<(mat.sleepAfter||40)||LIFE.st!=='rest'||fingers.size||E4.on||ECHO.st!=='idle'||SWIM.on||SNW.cloud>.03||SNW.loose.length)return false;   // v2.31 亮粉在沉的時候不睡：清的那一刻要睜眼
   SLP.on=true;LIFE.st='sleep';cutSniffs();return true}
-function wake(sharp,self,slow){if(!SLP.on)return;SLP.on=false;SLP.wakeT=t;SLP.nearT=0;SLP.slow=!!slow;SLP.n=0;SLP.tap=null;LIFE.st='rest';LIFE.until=t+1.5+Math.random();EYE.blinkT=t;
+function wake(sharp,self,slow){if(!SLP.on)return;SLP.on=false;SLP.wakeT=t;SLP.nearT=0;SLP.slow=!!slow;SLP.n=0;SLP.tap=null;LIFE.st='rest';LIFE.until=t+1.5+Math.random();EYE.blinkT=t;if(CAREFX.woke)CAREFX.woke();
   if(sharp){voice.last=-9;voice('startle',.8,t+.05);FLN.at=t+.05;FLN.pre='rest';FLN.boost=1.6;if(MDon())BRAIN.m-=.1}if(!self)SLP.askAt=t+(sharp?.45:.3)}
 function sleepStep(dt){if(!IV3('sleep')&&SLP.on)wake(false);
   tapJudge();
-  if(SLP.on)for(const f of fingers.values())if(t-f.hitT<.05&&!(SLP.tap&&SLP.tap.f===f)&&!softTouch(f)){wake(true);break}   // 從外面推進來碰到它
+  if(SLP.on)for(const f of fingers.values())if(!f.lull&&t-f.hitT<.05&&!(SLP.tap&&SLP.tap.f===f)&&!softTouch(f)){wake(true);break}   // 從外面推進來碰到它
   rollStep(dt);
   SLP.k+=((SLP.on?1:0)-SLP.k)*(1-Math.exp(-dt/(SLP.on?1.6:SLP.slow?WAKEK.slow:.25)));if(SLP.k<1e-3&&!SLP.on)SLP.k=0;
   if(SLP.on&&SLP.k>.8){if(!(SLP.snoreAt>0))SLP.snoreAt=t+1+2*Math.random();else if(t>=SLP.snoreAt){SLP.snoreAt=t+4+3*Math.random();sfxPlay('fx.snore',.5)}}else SLP.snoreAt=0;   // v2.50 睡著的呼吸聲，4 到 7 秒一次
@@ -4590,7 +4595,7 @@ const WASH={on:false,cleanT:-9,n:0};   // on 這一幀有沒有在洗；cleanT �
 function careTouch(f,dt){if(f.food||f.prop||f.hang||f.sx==null)return false;
   let c=f.care;if(!c)c=f.care={x:f.sx,y:f.sy,v:0,rub:0};
   c.v+=(Math.hypot(f.sx-c.x,f.sy-c.y)/CAM.z/Math.max(1e-4,dt)-c.v)*(1-Math.exp(-dt/.12));c.x=f.sx;c.y=f.sy;
-  return c.v<R*WASHK.max&&!tickOn()&&(f.mode==='grab'?SB(f)<.6:insideBody(f.x,f.y))}
+  return c.ok=c.v<R*WASHK.max&&!tickOn()&&(f.mode==='grab'?SB(f)<.6:insideBody(f.x,f.y))}
 // 手指下面是哪一塊斑（沒有回 -1）
 function dirtUnder(x,y){const d=RAISE.st.dirt;let best=-1,bd=R*WASHK.reach;d.forEach((v,k)=>{if(v<.05||!DIRT.pts[k])return;for(const i of DIRT.pts[k]){if(i>=N)continue;const q=Math.hypot(X[i]-x,Y[i]-y);if(q<bd){bd=q;best=k}}});return best}
 function washStep(dt){const was=WASH.on;WASH.on=false;if(WASH.cleanT>t+.5)WASH.cleanT=-9;if(CAREFX.shakeT>t+.5)CAREFX.shakeT=-9;
@@ -4624,7 +4629,29 @@ CAREFX.paint=P=>{DIRT.n=0;if(!foodLive())return;const d=RAISE.st.dirt;if(!d||DIR
     ctx.fillStyle=`rgba(${c[0]-30},${c[1]-26},${c[2]-18},${.55*v})`;
     for(const [i,j,q,w] of [[p[0],p[1],.45,.2],[p[0],p[2],.7,.14],[p[1],p[2],.3,.17],[p[0],p[1],1.25,.11]]){ctx.beginPath();ctx.arc(X[i]+(X[j]-X[i])*q,Y[i]+(Y[j]-Y[i])*q,r*w,0,6.2832);ctx.fill()}});
   ctx.restore()};
-{const s0=CAREFX.step;CAREFX.step=dt=>{s0(dt);if(foodLive())dirtPick();washStep(dt)}}
+/* B4 睏和哄睡。睏了（RAISE.st.tired 到 0.7）：眼皮半閉、偶爾打呵欠；一根手指按著或輕輕摸滿 5 秒就睡著，記下幾點睡的並存檔（正在洗斑的時間不算）。
+   哄睡的那一覺（CAREFX.abed）：關掉 app 也算在睡；被碰醒走原本的 wake()，再記下睡了多久；睡滿 6 小時自己醒。牠自己的打盹（40 秒沒人碰）照舊，不算。 */
+const LULLK={need:5,v:3.5,yawn:1.8,first:1.5,gap:[8,6]};
+const LULL={g:0,next:-1,at:-9,seed:1,n:0,yawns:0,last:null};   // g 摸了幾秒；next、at 下一個、這一個呵欠；n 哄睡成功幾次；last 上一覺 {ms 睡多久, gain 回復多少}
+function lullRnd(){LULL.seed=(Math.imul(LULL.seed,1664525)+1013904223)>>>0;return LULL.seed/4294967296}
+CAREFX.woke=()=>{if(!CAREFX.abed||!RAISE.on)return;CAREFX.abed=false;const q=CARE.wake(RAISE.st,RAISE.clock.now());RAISE.st=q.st;if(q.woke)LULL.last={ms:q.ms,gain:q.gain};raiseSave()};
+function lullOff(){LULL.g=0;LULL.next=-1;CAREFX.sk=0;CAREFX.yawn=0;if(CAREFX.abed){CAREFX.abed=false;wake(false,true)}}   // 養成關掉、換到沒窗台的場景
+function lullStep(dt){
+  if(!foodLive()){lullOff();return}
+  const r=CARE.read(RAISE.st);
+  CAREFX.sk+=(r.sleepK-CAREFX.sk)*(1-Math.exp(-dt/.6));if(!r.sleepK&&(CAREFX.sk<.02||r.asleep))CAREFX.sk=0;
+  if(r.asleep){CAREFX.abed=true;if(!SLP.on&&!fingers.size&&!SWIM.on){SLP.on=true;LIFE.st='sleep';cutSniffs();if(t<2)SLP.k=1}}   // 重開 app 牠還在睡
+  else if(CAREFX.abed){CAREFX.abed=false;wake(false,true);raiseSave()}   // 睡滿了（或面板快轉過去、回到吃飽）：自己醒
+  if(CAREFX.abed)for(const f of fingers.values())if(f.lull&&f.mode==='grab'&&(f.yank||SB(f)>.9))wake(true);   // 哄睡的那根手指接著猛扯
+  let f=null,n=0;for(const q of fingers.values())if(!q.food&&!q.prop&&!q.hang&&q.care&&(q.mode==='grab'||insideBody(q.x,q.y))){f=q;n++}
+  if(r.sleepy&&!r.asleep&&n===1&&f.care.ok&&f.care.v<R*LULLK.v&&!WASH.on&&IV3('sleep'))LULL.g+=dt;else LULL.g=Math.max(0,LULL.g-2*dt);
+  if(LULL.g>=LULLK.need){LULL.g=0;const q=CARE.sleep(RAISE.st,RAISE.clock.now());if(q.slept){RAISE.st=q.st;LULL.n++;CAREFX.abed=true;CAREFX.sk=0;f.lull=true;
+    SLP.on=true;SLP.tap=null;LIFE.st='sleep';LIFE.att=null;LIFE.ask=null;BRAIN.pre=null;GAIT.on=false;WANDER.moving=false;cutSniffs();sfxPlay('fx.sigh',.5);raiseSave()}}
+  // 呵欠：睏、醒著的時候每 8 到 14 秒一次
+  if(LULL.at>t+.5)LULL.at=-9;
+  if(r.sleepy&&!r.asleep&&!SLP.on){if(LULL.next<0||LULL.next>t+20)LULL.next=t+LULLK.first;if(t>=LULL.next){LULL.at=t;LULL.yawns++;LULL.next=t+LULLK.gap[0]+LULLK.gap[1]*lullRnd();sfxPlay('fx.sigh',.35)}}else{LULL.next=-1;if(SLP.on||!r.sleepy)LULL.at=-9}
+  const u=t-LULL.at;CAREFX.yawn=u>=0&&u<LULLK.yawn?Math.sin(Math.PI*u/LULLK.yawn):0}
+{const s0=CAREFX.step;CAREFX.step=dt=>{s0(dt);if(foodLive())dirtPick();washStep(dt);lullStep(dt)}}
 </script>
 </body>
 </html>
