@@ -107,6 +107,11 @@ final class SlimeController: ObservableObject {
         care.load()
         rig.care = care
         careRefresh()
+        care.onFed = { [weak self] in self?.notify.fed() }
+        notify.attach { [weak self] in
+            guard let self else { return (nil, "") }
+            return (self.care.notifyState(self.rig), self.slime.name)
+        }
         // v2.34 熟留下來: each slime's saved trust comes back before anything can store a 0 over it; wariness starts at 0
         savedTrust = Self.trustLoad()
         if start.trKeep >= 0.5 {
@@ -192,6 +197,7 @@ final class SlimeController: ObservableObject {
     // MARK: - 養成（網頁面板的「養成」那一塊）
 
     private let care = CareLayer()
+    let notify = CareNotify()
     struct CarePanel: Equatable { var text = ""; var on = true; var note = "" }
     @Published private(set) var carePanel = CarePanel()
     private var careClock = 0.0

@@ -198,7 +198,13 @@ struct TunePanel: View {
                     .foregroundStyle(Palette.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            notifyRows
         }
+    }
+
+    /// 通知（內容在 CareNotify.swift）
+    private var notifyRows: some View {
+        CareNotifyRows(notify: controller.notify) { title, on, action in chip(title, on: on, action: action) }
     }
 
     /* v2.64 這一批（v2.64）盲比（BATCH3 第 8 項之 7；規劃「開關和比法」：iPhone 放「甲」「乙」兩顆大鈕，哪邊是新的不寫，手放開再切）。

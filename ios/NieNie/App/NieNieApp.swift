@@ -8,6 +8,7 @@ struct NieNieApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(controller)
+                .modifier(CareNotifyAsk(notify: controller.notify))
         }
     }
 }
