@@ -488,6 +488,8 @@ final class SlimeRig {
     // MARK: v2.68 P10 catAsk (web CATQ)
     private var catLast = -99.0, catPl: [Double] = [], catBag: [String] = [], catS: UInt32 = 20261218, catOn = false, catK = "", catP = -1, catRoute = -1
     private var catHug = false, catHugT0 = 0.0, catHugDir = 0.0, catHugO = 0.0, catHugRoute = -1, catTouched = false, catDropped = false
+    private var rgSky = false   // relGuard: let go and not landed yet, the cap stays on (web RG.sky)
+    private var introV0 = 0.0   // the take-off speed of this hop (web INTRO.v0)
     private var rgUntil = -9.0   // relGuard: the time until which the whole body's upward speed is capped (set at the release of a grab that was not a throw)
     /// Eyes: open (blinks, squints while held, shut a moment on a flinch, wide when wary), happy ∩ (purr, happy, hello, your rhythm back),
     /// squeeze > < (pulled to flee, tickled, the start of a run, a yank), sleep ∪.
@@ -820,7 +822,7 @@ final class SlimeRig {
             introSq = 0.14 * sin(min(1, introPT / ct) * .pi / 2)
             if introPT >= ct {   // take-off: an upward velocity for the whole body (Verlet velocity = this substep minus the last)
                 for i in 0..<N { PY[i] = Y[i] + v0 * h; if introVX != 0 { PX[i] = X[i] - introVX * h } }
-                introPh = .air; introPT = 0; introTair = tair
+                introPh = .air; introPT = 0; introTair = tair; introV0 = v0
             }
         case .air:
             let q = min(1, introPT / introTair)
@@ -2917,7 +2919,7 @@ final class SlimeRig {
         if f.hangN != nil { hangRelease(f) }
         if f.mode == .grab {
             inertiaCatch()
-            if effParams.relGuard >= 0.5 && hypot(f.vxS, f.vyS) < R * 3 { rgUntil = t + 0.5 }   // v2.68 P1 relGuard (web releaseFinger): not for a throw (3R a second and up)
+            if effParams.relGuard >= 0.5 && hypot(f.vxS, f.vyS) < R * 3 { rgUntil = t + 0.5; rgSky = sillOn }   // v2.68 P1 relGuard (web releaseFinger): not for a throw (3R a second and up)
         }
         for m in f.mem { GRAB[m.i] = false }
         for dn in dentList where dn.finger == id { dn.finger = nil; dn.held = t - f.tDown }   // held: how long it was pressed (D2)
@@ -3624,11 +3626,21 @@ final class SlimeRig {
                 X[i] += vx + Gh; Y[i] += vy + G
             }
         }
-        if mat.relGuard >= 0.5 && t < rgUntil && fingers.isEmpty && !introOn && sillHop == nil && sillRoute == nil && !sillLift && !sillTanV && !clingOn {
-            // v2.68 P1 relGuard (web substep): 0.5 s after a let-go the whole body rises at most 1.5R a second (only the body's speed is cut, the shape is not touched); the deliberate jumps (the happy hop, the swim-in, the sill hop, routes, the wall) are not guarded
+        if rgSky && (t > rgUntil + 1.5 || !fingers.isEmpty || (t >= rgUntil && sillC > 0)) { rgSky = false }   // landed, grabbed again, or 2 s gone
+        if mat.relGuard >= 0.5 && (t < rgUntil || rgSky) && fingers.isEmpty && !introOn && sillHop == nil && sillRoute == nil && !sillLift && !sillTanV && !clingOn {
+            // v2.68 P1 relGuard (web substep): 0.5 s after a let-go the whole body rises at most 1.5R a second (only the body's speed is cut, the shape is not touched); after that, until it lands (rgSky), the cap eases to 0 in 0.2 s: a body touching nothing does not speed up by itself, the inner springs were leaking an upward push; the deliberate jumps (the swim-in, the sill hop, routes, the wall) are not guarded
             var sy = 0.0
             for i in 0..<N { sy += Y[i] - PY[i] }
-            let vy = sy / Double(N), lim = -R * 1.5 * dt
+            let ease: Double = max(0, min(1, 1 - (t - rgUntil) / 0.2))
+            let vy = sy / Double(N), lim = -R * 1.5 * ease * dt
+            if vy < lim { let d = vy - lim; for i in 0..<N { PY[i] += d } }
+        }
+        // the happy hop in the air: the whole body rises no faster than this hop should (1.1 times the take-off speed, less gravity). No damping in the air, so a long press on the lower half added its whole rebound to the hop (up to 8 cm on the web)
+        if mat.relGuard >= 0.5 && introOn && introMini && introPh == .air && fingers.isEmpty {
+            var sy = 0.0
+            for i in 0..<N { sy += Y[i] - PY[i] }
+            let top: Double = max(0, introV0 * 1.1 - R * introG * introPT)
+            let vy = sy / Double(N), lim = -top * dt
             if vy < lim { let d = vy - lim; for i in 0..<N { PY[i] += d } }
         }
         // 2 fingers (GWT: how much each particle is held this substep, for grabHold in shape matching)
@@ -9163,7 +9175,7 @@ extension SlimeRig {
 extension SlimeRig {
     /// web setup(): every state of this batch back to zero (lessons 28, 59, 62)
     func resetV268() {
-        rgUntil = -9; pacc = 0
+        rgUntil = -9; rgSky = false; pacc = 0
         jigReset(); tchReset(); poseList.removeAll(); swayTh = 0; swayOx = 0
         introHH = 0; introVX = 0; introCT = 0; introLandA = 0; eyeModeT = -9; hslS = false; hslT = -9
     }

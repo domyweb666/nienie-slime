@@ -1453,7 +1453,7 @@ function effNote(k){const r=v=>String(+(+v).toFixed(3));
   if(LAB.grey&&LAB.GREY[k]!==undefined&&LAB.GREY[k]!==LAB.saved[k])return '實際是 '+r(LAB.GREY[k])+'（灰盒開著）';
   return null}
 function setup(){
-  RG.until=-9;RG.n=0;RG.dv=0;jigReset();tchReset();pkReset();catReset();flpReset();pchReset();poseReset();DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  RG.until=-9;RG.sky=false;RG.n=0;RG.dv=0;jigReset();tchReset();pkReset();catReset();flpReset();pchReset();poseReset();DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
   if(mat.limbs>0)Object.assign(mat,{noFlip:0,gripUp:.2,homeCap:0,fingerSolid:0,softWall:0});   // v2.29 的防打結不套在固定觸手上：觸手有自己的橫檔與滑開，8 條腿多米 11-06 已不要，只留在面板當對照
   SILL.on=mat.sill>=.5;GOO.length=0;twinDrop();if(SILL.on){mat.jellyLift=0;mat.upright=Math.max(mat.upright,.03)}   // 窗台上不靠收縮往上浮。v2.52 A1：拉伸上限、記形上限不在這裡改 mat 了，生效值看 effPull()、effMem()
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);
@@ -1776,7 +1776,7 @@ function inertiaCatch(){if(!(mat.inertiaHz>0)||!QDX||QDX.length!==N)return;const
   let mvx=0,mvy=0;for(let i=0;i<N;i++){mvx+=X[i]-PX[i];mvy+=Y[i]-PY[i]}mvx/=N;mvy/=N;const kv=SUB*60*mat.inertiaCarry,cap=R*6;
   for(let i=0;i<N;i++){let px=X[i]-g.xc,py=Y[i]-g.yc;if(PF){const q=pressPush(PF,X[i],Y[i]);px-=q[0];py-=q[1]}const rx=cs*px+sn*py,ry=-sn*px+cs*py;QDX[i]=qcx+i00*rx+i01*ry;QDY[i]=qcy+i10*rx+i11*ry;
     const vx=(X[i]-PX[i]-mvx)*kv,vy=(Y[i]-PY[i]-mvy)*kv;let lx=cs*vx+sn*vy,ly=-sn*vx+cs*vy;const ms=Math.hypot(lx,ly);if(ms>cap){lx*=cap/ms;ly*=cap/ms}QVX[i]=lx;QVY[i]=ly}}
-function releaseFinger(f,quiet){if(f.mode==='prop'&&f.prop)propRelease(f);if(f.hang)hangRelease(f);if(f.mode==='grab'){inertiaCatch();if(mat.relGuard>=.5&&Math.hypot(f.vxS||0,f.vyS||0)<R*3)RG.until=t+.5}for(const m of f.mem)GRAB[m[0]]=0;fingers.delete(f.id);if(!LV('lifeHeld')||f.mode==='grab'||f.hitT>-9&&!f.lure)lastTouch=t;for(const dn of DENTS)if(dn.f===f.id){dn.f=null;dn.held=t-f.tDown}   // v2.19 A4：沒碰到身體的手指放開，活物感不用重新淡入；v2.20：它自己游過來碰到的手指（lure）也不算；held：按了多久（D2）
+function releaseFinger(f,quiet){if(f.mode==='prop'&&f.prop)propRelease(f);if(f.hang)hangRelease(f);if(f.mode==='grab'){inertiaCatch();if(mat.relGuard>=.5&&Math.hypot(f.vxS||0,f.vyS||0)<R*3){RG.until=t+.5;RG.sky=SILL.on}}for(const m of f.mem)GRAB[m[0]]=0;fingers.delete(f.id);if(!LV('lifeHeld')||f.mode==='grab'||f.hitT>-9&&!f.lure)lastTouch=t;for(const dn of DENTS)if(dn.f===f.id){dn.f=null;dn.held=t-f.tDown}   // v2.19 A4：沒碰到身體的手指放開，活物感不用重新淡入；v2.20：它自己游過來碰到的手指（lure）也不算；held：按了多久（D2）
   if(f.mode==='grab')dragRelease(!quiet);
   if(f.mode==='grab'&&!quiet)impRelease(f);
   if(f.mode==='grab'&&!quiet)pkRelease(f);
@@ -1807,7 +1807,7 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',cancel);
 addEventListener('pointerup',()=>shkMotionInit(),true);
 
 /* ---------- 物理 ---------- */
-const SUB=4;let PSDT=1/60/SUB,PACC=0,SUBN=SUB;const RG={until:-9,n:0,dv:0};   // v2.68 P1 開關 sub240（0＝每格固定切 4 步、每步 dt/4，同 v2.66）、relGuard（RG.until：放手後到幾秒為止，整團往上限速）。v2.68 固定小步長（fixedStep）：每小步永遠 1/240 秒（就是每秒 60 格切 4 步），幀率高就少切幾步、掉幀就多切幾步。原本每格固定切 4 步，120 Hz 每步只剩 1/480 秒，同樣的位置修正變成兩倍的速度：按住 1 秒放手，180 fps 六次把牠彈上窗框五次、最高 4.5R，60 fps 都沒事。手機版本來就照每秒 240 步切（SlimeRig.update 的 n），這裡改成一樣
+const SUB=4;let PSDT=1/60/SUB,PACC=0,SUBN=SUB;const RG={until:-9,sky:false,n:0,dv:0};   // v2.68 P1 開關 sub240（0＝每格固定切 4 步、每步 dt/4，同 v2.66）、relGuard（RG.until：放手後到幾秒為止，整團往上限速）。v2.68 固定小步長（fixedStep）：每小步永遠 1/240 秒（就是每秒 60 格切 4 步），幀率高就少切幾步、掉幀就多切幾步。原本每格固定切 4 步，120 Hz 每步只剩 1/480 秒，同樣的位置修正變成兩倍的速度：按住 1 秒放手，180 fps 六次把牠彈上窗框五次、最高 4.5R，60 fps 都沒事。手機版本來就照每秒 240 步切（SlimeRig.update 的 n），這裡改成一樣
 // v2.52 量測（3-2 灰盒與純圓、3-4 B6、3-5 C4）。不是手感參數，不存檔，重新整理就回到正式的樣子。
 // 灰盒 grey：只留物理。平塗、沒有聲音、沒有牠自己的動作（呼吸、偽足、走路、反應、大腦）、沒有凹痕與裝飾、鏡頭不跟、擺飾收起來；窗台、牆、碗留著（Swink：情境是手感的一部分）。
 //   做法是暫時把 GREY 這組參數蓋上去，關掉時原樣還回去；材料的旋鈕（軟、黏滯、留形、彈、韌…）一個都不在這組裡，灰盒下調的就是正式的材料。
@@ -1857,7 +1857,10 @@ function substep(dt,L,Lamp,tl){   // L：管速率類（搖、抖、遊走的門
   // 1 積分（Verlet）
   if(mat.pullSoft>=.5&&!fingers.size&&t-lastTouch<PULLSOFT.relT&&!INTRO.on&&!SILL.hop){const lim=PULLSOFT.relV*R*dt;for(let i=0;i<N;i++){let vx=(X[i]-PX[i])*damp,vy=(Y[i]-PY[i])*damp;const sp=Math.hypot(vx,vy);if(sp>lim){vx*=lim/sp;vy*=lim/sp}PX[i]=X[i];PY[i]=Y[i];X[i]+=vx+Gh*dt*dt;Y[i]+=vy+G*dt*dt}}   // v2.61 A5：放手限速
   else for(let i=0;i<N;i++){const vx=(X[i]-PX[i])*damp,vy=(Y[i]-PY[i])*damp;PX[i]=X[i];PY[i]=Y[i];X[i]+=vx+Gh*dt*dt;Y[i]+=vy+G*dt*dt}
-  if(mat.relGuard>=.5&&t<RG.until&&!fingers.size&&!INTRO.on&&!SILL.hop&&!SILL.route&&!SILL.lift&&!SILL.tanV&&!CLING.on){let sy=0;for(let i=0;i<N;i++)sy+=Y[i]-PY[i];const vy=sy/N,lim=-R*1.5*dt;if(vy<lim){const d=vy-lim;for(let i=0;i<N;i++)PY[i]+=d;RG.n++;RG.dv=Math.min(RG.dv,d/dt/R)}}   // v2.68 P1 relGuard：放手後 0.5 秒內整團往上最多每秒 1.5R（只扣整團速度、形狀不動）。刻意的跳（開心小跳、進場、窗台跳、路線、黏牆）不管
+  if(RG.sky&&(t>RG.until+1.5||fingers.size||t>=RG.until&&SILL.c>0))RG.sky=false;   // 放手後落地了、又被抓、或超過 2 秒：不再管
+  if(mat.relGuard>=.5&&(t<RG.until||RG.sky)&&!fingers.size&&!INTRO.on&&!SILL.hop&&!SILL.route&&!SILL.lift&&!SILL.tanV&&!CLING.on){let sy=0;for(let i=0;i<N;i++)sy+=Y[i]-PY[i];const vy=sy/N,lim=-R*1.5*Math.max(0,Math.min(1,1-(t-RG.until)/.2))*dt;if(vy<lim){const d=vy-lim;for(let i=0;i<N;i++)PY[i]+=d;RG.n++;RG.dv=Math.min(RG.dv,d/dt/R)}}   // v2.68 P1 relGuard：放手後 0.5 秒內整團往上最多每秒 1.5R；過了 0.5 秒還沒落地（RG.sky）就在 0.2 秒內降到 0：沒碰到東西的身體不會自己往上加速，但內部彈力會漏出往上的力（量過在半空上下晃、再升 2 到 5 公分）（只扣整團速度、形狀不動）。刻意的跳（進場、窗台跳、路線、黏牆）不管，開心小跳看下一行
+  // 開心小跳在空中時，整團往上最快照這一跳該有的速度（起跳速度的 1.1 倍，隨重力遞減）。空中不加阻尼，不攔的話按下半部按久了放手，身體離開窗台的反彈全加在小跳上，會飛到 8 公分
+  if(mat.relGuard>=.5&&INTRO.on&&INTRO.mini&&INTRO.ph==='air'&&!fingers.size){let sy=0;for(let i=0;i<N;i++)sy+=Y[i]-PY[i];const vy=sy/N,lim=-Math.max(0,INTRO.v0*1.1-R*INTRO.g*INTRO.pt)*dt;if(vy<lim){const d=vy-lim;for(let i=0;i<N;i++)PY[i]+=d;RG.n++;RG.dv=Math.min(RG.dv,d/dt/R)}}
   // 2 手指（GWT：這一小步每顆粒子被抓的權重，給形狀匹配用）
   GWT.fill(0);if(SLX){SLX.fill(0);SLY.fill(0)}
   for(const f of fingers.values()){
@@ -2239,7 +2242,7 @@ function introStep(dt,h){const I=INTRO;I.pt+=dt;if(I.vx&&I.ph==='air')HOMEX+=I.v
   const hh=I.hh>0?R*I.hh:R*(I.n>1?HOPS[Math.min(I.k,3)]:.3),v0=Math.sqrt(2*R*I.g*hh),tair=2*v0/(R*I.g);
   if(I.ph==='wait'){I.sq=.05*Math.sin(Math.min(1,I.pt/.25)*Math.PI);if(I.pt>=.25){I.ph='crouch';I.pt=0}}   // 遠處先輕輕晃一下，像看到你了
   else if(I.ph==='crouch'){const ct=I.ct>0?I.ct:.07;I.sq=.14*Math.sin(Math.min(1,I.pt/ct)*Math.PI/2);
-    if(I.pt>=ct){for(let i=0;i<N;i++){PY[i]=Y[i]+v0*h;if(I.vx)PX[i]=X[i]-I.vx*h}I.ph='air';I.pt=0;I.tair=tair}}   // 起跳：給整團向上的速度（Verlet 的速度＝這一小步減上一小步）
+    if(I.pt>=ct){for(let i=0;i<N;i++){PY[i]=Y[i]+v0*h;if(I.vx)PX[i]=X[i]-I.vx*h}I.ph='air';I.pt=0;I.tair=tair;I.v0=v0}}   // 起跳：給整團向上的速度（Verlet 的速度＝這一小步減上一小步）
   else if(I.ph==='air'){const q=Math.min(1,I.pt/I.tair);I.sq=-.07*Math.sin(Math.PI*q);
     if(I.n>1)I.u=Math.min(1,(I.k+q)/I.n);
     if(I.pt>I.tair*.5&&y1>=I.floor-.5){I.ph='land';I.pt=0;I.sq=0;if(I.n>1)I.u=Math.min(1,(I.k+1)/I.n);sfxPlay('fx.land',.25+.5*IV.s);if(I.vx)I.vx=0;if(mat.jig>=.5)jigKick(I.landA>0?I.landA:.03+.02*Math.min(2,v0/R),-Math.PI/2,'land')}}
