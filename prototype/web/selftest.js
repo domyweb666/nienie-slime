@@ -3468,6 +3468,44 @@
     for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
     Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, sk: 0, yawn: 0, abed: false, bulgeT: -9, shakeT: -9, look: null, icon: false }); Object.assign(LULL, { g: 0, next: -1, at: -9 }); raisePanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); restoreClock(clock);
     res.T113_lull = r; res.PASS.lull = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
+  // T120 養成版 D1「熟度四個階段」（.vibe/標準清單.md「養成版 片 D1」）。窗台、白天、芋圓、真正的預設，60 Hz。
+  //   a 四段各停 2.5 秒：畫面值 0、1、2、3，顏色偏移、畫出來的眼睛、亮點、第二顆亮點、腮紅、看你多久，一段比一段大（或不變小），第一段跟沒有這一層一樣　b 第一段換到第四段：1.5 秒慢慢滑過去，中途有中間值、每一格變化小於 0.1
+  //   c 養成關：四段的欄位都是沒有這一層的值，畫出來的眼睛跟第一段一樣大　d 熟度第四段拉一下放手，養成開（吃飽）跟關每個點差不到 0.01
+  //   e 放著不碰 30 秒：第四段會撒嬌、第三段不會、手指按著不會；熟度沒被改　f 面板四顆按鈕把熟設到各段中間、「還原」回原值、養成關按不動　g 整段沒寫過 localStorage
+  { const clock = saveClock(), view0 = { ...VIEW }, sl0 = SLIME, cm0 = curMat, R0 = { ...RAISE }, r = {}, tr0 = IMP.tr, ls = () => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), ls0 = ls();
+    const set0 = Storage.prototype.setItem, wrote = []; const scr = (wx, wy) => { const v = viewV(), q = cv.getBoundingClientRect(); return [(wx - CAM.x) * CAM.z + v.x + q.left, (wy - CAM.y) * CAM.z + v.y + q.top]; };
+    const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const spy = (name, fn) => { const o = ctx[name], got = []; ctx[name] = function (...a) { got.push(a); return o.apply(this, a); }; try { fn(); } finally { ctx[name] = o; } return got; };
+    const look = () => { Object.assign(EYE, { mode: 'open', openD: 1, wideD: 1, blink: 1 }); let el, ar; el = spy('ellipse', () => { ar = spy('arc', () => drawEyes(cssv)); });
+      if (!el.length || !ar.length) throw new Error('沒畫到眼睛 ' + [el.length, ar.length, mat.eyes, EYE.L.length, EYE.mode, VIEW.face]);
+      const bl = spy('scale', () => drawBlush(boundaryPts())), k = CAREFX.tintK || 0, rgb = () => tint('#D2C2FF').match(/\d+/g).map(Number), c1 = rgb(); CAREFX.tintK = 0; const c0 = rgb(); CAREFX.tintK = k;
+      const S = R * (mat.eyeSize || 1) * SPLIT.k * eyeBigF();
+      return { fam: CAREFX.fam || 0, col: Math.hypot(c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]), eye: el[0][3] / S, hi: ar[0][2] / el[0][2], hi2: ar.length > 2 ? 1 : 0, blush: bl[0][0] / (R * (mat.eyeSize || 1) * SPLIT.k), stare: CAREFX.stare || 0, rgb: c1.join() }; };
+    try { let sys = 1e12; RAISE.clock = CARE.makeClock(() => sys); RAISE.store = { d: {}, getItem(k) { return k in this.d ? this.d[k] : null; }, setItem(k, v) { this.d[k] = String(v); } };
+      Storage.prototype.setItem = function (k, v) { wrote.push(k); return set0.call(this, k, v); };
+      const trTo = v => { IMP.tr = v; IMPD.tr = v; };
+      const arm = (on, tr, sd) => { for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0); RAISE.on = on; RAISE.st = { v: 1, full: 1, t: RAISE.clock.now() }; foodReset(); CAREFX.hk = 0; CAREFX.bulgeT = -9; const S = SLIMES.find(q => q.id === 'taro'); Math.random = seeded(12000 + sd); SLIME = SLIMES.indexOf(S); curMat = S.mat;
+        mat = { ...PRE62[S.mat], seed: S.seed, ...S.p, ...viewOver(), eyes: 1, sill: 1, intro: 0, introSwim: 0, pods: 0, drift: 0, wander: 0, morph: 0 }; setup(); impReset(); trTo(tr); t = 0; lastTouch = -10; nextTwitch = 9e9; tLife = 0; WANDER.next = 1e5; Object.assign(FAM, { boot: true, idle: 0, fired: 0, heartT: -9 }); CAREFX.smileT = -9; EYE.user = -9; steps(60); };
+      VIEW.face = 1; arm(1, FAMK.mid[0], 1); const A = []; for (let i = 0; i < 4; i++) { trTo(FAMK.mid[i]); steps(150); A.push(look()); }
+      const up = k => A.every((q, i) => !i || q[k] > A[i - 1][k] + 1e-6), upEq = k => A.every((q, i) => !i || q[k] >= A[i - 1][k]) && A[3][k] > A[0][k];
+      r.a = { fam: A.map(q => q.fam), col: A.map(q => +q.col.toFixed(1)), rgb: A.map(q => q.rgb), eye: A.map(q => +q.eye.toFixed(4)), hi: A.map(q => +q.hi.toFixed(3)), hi2: A.map(q => q.hi2), blush: A.map(q => +q.blush.toFixed(3)), stare: A.map(q => +q.stare.toFixed(2)) };
+      r.a.ok = r.a.fam.join() === '0,1,2,3' && up('col') && up('eye') && up('hi') && up('blush') && up('stare') && upEq('hi2') && A[0].col === 0 && A[0].stare === 0 && A[0].hi2 === 0 && Math.abs(A[0].blush - .13) < 1e-9;
+      { trTo(FAMK.mid[0]); steps(150); trTo(FAMK.mid[3]); const q = []; for (let i = 0; i < 120; i++) { steps(1); q.push(CAREFX.fam); } let jump = 0, mono = true; for (let i = 1; i < q.length; i++) { jump = Math.max(jump, q[i] - q[i - 1]); if (q[i] < q[i - 1]) mono = false; }
+        r.b = { at01: +q[5].toFixed(2), mid: +q[45].toFixed(2), end: q[119], jump: +jump.toFixed(3), mono }; r.b.ok = mono && q[5] < .3 && q[45] > .5 && q[45] < 2.5 && q[119] === 3 && jump < .1; }
+      { arm(0, FAMK.mid[0], 2); const C = []; for (let i = 0; i < 4; i++) { trTo(FAMK.mid[i]); steps(150); C.push(look()); }
+        r.c = { eye: C.map(q => +q.eye.toFixed(4)), blush: C.map(q => +q.blush.toFixed(3)), col: C.map(q => q.col) }; r.c.ok = C.every(q => q.fam === 0 && q.col === 0 && q.stare === 0 && q.hi2 === 0 && Math.abs(q.eye - A[0].eye) < 1e-9 && Math.abs(q.hi - A[0].hi) < 1e-9 && Math.abs(q.blush - .13) < 1e-9) && (CAREFX.eyeK || 1) === 1 && (CAREFX.hiK || 1) === 1 && (CAREFX.blushK || 1) === 1 && !CAREFX.tintK && !(CAREFX.hi2 > 0); }
+      { const run = on => { arm(on, FAMK.mid[3], 3); const [x, y] = scr(globalC.xc, globalC.yc), out = []; ev('pointerdown', 1, x, y); for (let i = 1; i <= 40; i++) { ev('pointermove', 1, x + i * 2, y - i * 2); steps(1); out.push(...X.slice(0, N), ...Y.slice(0, N)); } ev('pointerup', 1, x + 80, y - 80); for (let i = 0; i < 60; i++) { steps(1); out.push(...X.slice(0, N), ...Y.slice(0, N)); } return out; };
+        const far = (p, q) => { let m = p.length === q.length ? 0 : 99; for (let i = 0; i < p.length && m < 99; i++) m = Math.max(m, Math.abs(p[i] - q[i])); return m; }; run(0); run(0); run(0); run(0); const P = run(1), Q = run(0), Q2 = run(0); r.d = { n: P.length, max: far(P, Q), ctrl: far(Q, Q2) }; r.d.ok = r.d.n > 0 && r.d.max < .01 && r.d.ctrl < .01; }
+      { const idle = (tr, hold) => { arm(1, tr, 4); steps(120); if (hold) { const [x, y] = scr(globalC.xc, globalC.yc); ev('pointerdown', 1, x, y); } FAM.fired = 0; FAM.idle = 0; let wag = 0, gap = 0; const v = IMP.tr; let w0 = MOOD.wagT; for (let i = 0; i < 1800; i++) { const n = FAM.fired; steps(1); if (FAM.fired > n) wag += MOOD.wagT > t ? 1 : 0; } const o = { fired: FAM.fired, wag, dtr: +(IMP.tr - v).toFixed(4) }; if (hold) ev('pointerup', 1, 0, 0); return o; };
+        r.e = { s4: idle(FAMK.mid[3]), s3: idle(FAMK.mid[2]), held: idle(FAMK.mid[3], true) }; r.e.ok = r.e.s4.fired >= 1 && r.e.s4.wag === r.e.s4.fired && r.e.s4.dtr === 0 && r.e.s3.fired === 0 && r.e.held.fired === 0; }
+      { arm(1, .3, 5); FAM.before = null; const btn = k => document.querySelector('#fam-box [data-fam="' + k + '"]'), got = []; for (let k = 0; k < 4; k++) { btn(k).click(); got.push(IMP.tr); } $('fam-back').click(); const back = IMP.tr, dis = $('fam-back').disabled; RAISE.on = 0; famPanel(); const off = [0, 1, 2, 3].every(k => btn(k).disabled); btn(3).click();
+        r.f = { got, back, dis, off, after: IMP.tr }; r.f.ok = got.join() === FAMK.mid.join() && back === .3 && dis && off && IMP.tr === .3; }
+      r.g = wrote.length === 0 && ls() === ls0;
+      r.ok = r.a.ok && r.b.ok && r.c.ok && r.d.ok && r.e.ok && r.f.ok && r.g;
+    } catch (e) { r.err = String(e && e.stack || e).slice(0, 500); r.ok = false; }
+    Storage.prototype.setItem = set0; for (const id of [...fingers.keys()]) ev('pointerup', id, 0, 0);
+    Object.assign(RAISE, R0); foodReset(); Object.assign(CAREFX, { hk: 0, bulgeT: -9, look: null, icon: false, smileT: -9 }); famOff(); Object.assign(FAM, { boot: true, fired: 0, before: null }); raisePanel(); famPanel(); Object.assign(VIEW, view0); SLIME = sl0; curMat = cm0; log.splice(0); mat = { ...PRESETS.clay }; setup(); IMP.tr = tr0; IMPD.tr = tr0; restoreClock(clock);
+    res.T120_familiar = r; res.PASS.familiar = r.ok; res.ALL_PASS = Object.values(res.PASS).every(Boolean); }
   // T74 v2.62 扯斷成兩隻、碰到合回（多米 11-26）。測試本身在 splittest.js（也能單獨跑），用真正的預設（PRE62）。擋：四版合併動畫都會斷、斷了不准再斷、拖去碰一定合、合回 3 秒後點數一樣、面積 ±3%、A 回到原本大小；放著自己爬回去也合；splitAgain 1 合回後能再斷、0 不能；split 0 不斷
   { const clock = saveClock(), T0 = performance.now(); let o = { r: { err: '' }, pass: false };
     const P74 = {}; for (const k in PRE62) P74[k] = { ...PRE62[k], sub240: 0, relGuard: 0, jig: 0, tapChain: 0, eyeBig: 0, snap: 0, liftPop: 0, liftStick: 0, pinchPuff: 0, heldBump: 0, catAsk: 0, hitJig: 0, rubArc: 0, peekaboo: 0, lookNoDown: 0, splitHold: 0, twinEye: 0, twinFb: 0, split: 1 };   // v2.66：扯斷預設關，這一項量的是開著的時候，釘 1   // v2.65：T74 量的是 v2.62 的快扯撕開、v2.62 的臉和聲音，三顆釘 0   // v2.63 C5：張望不朝下預設 1 之後窗台上張望的方向變了（合回那幾格跟著變），這一項量的是舊規格，釘 0
