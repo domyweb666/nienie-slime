@@ -37,6 +37,7 @@ final class CareLayer {
     private let store: UserDefaults
     private var writable = true
     private(set) var status = CareSave.Status.empty
+    var onFed: (() -> Void)?          // 吃下一口（通知在第一次餵完才問權限）
 
     init(store: UserDefaults = .standard) {
         self.store = store
@@ -225,6 +226,7 @@ final class CareLayer {
             if e >= 1 {
                 st = Care.feed(st, now: clock.now()).st
                 save()
+                onFed?()
                 bulgeT = t
                 rig.careVoice("gulp", 0.55)
                 rig.onEvent?(.sfx(kind: "press", gain: 0.3, rate: 1))
