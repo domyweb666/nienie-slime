@@ -11,6 +11,7 @@
 //   C1 加的：starveAt、filthAt 肚子、髒度幾點見底；sickAt 幾點生病的；wellAt 幾點開始顧到及格的（都是 0 表示沒有）；
 //     soothed 這次生病哄睡過沒有；sickPet、sickTr 生病前是哪一隻、熟度多少（-1 還沒記）；shed 這次扣掉多少熟度；
 //     trBak 第一次動某一隻的熟度之前的舊值。舊存檔沒有這幾個欄位：當作健康。
+//   E1 加的：wishDay 願望是哪一天抽的（20270105，0 是沒有）；wish 牠想要什麼（'eat'｜'wash'｜'sleep'｜'purr'｜''）；wishDone 做到了沒。舊存檔沒有：當作沒有願望。
 //   B1 加的：dirt 身上每一塊斑 0 到 1；tired 睏 0 到 1；nap 幾點睡著的（0 是醒著）。舊存檔沒有這三個欄位：當作乾淨、不睏、醒著，版本號不變。
 // 之後改格式：VERSION 加 1，在 UP 補一條「從舊版轉成下一版」，舊資料才讀得回來。
 (function (root, factory) {
@@ -68,7 +69,8 @@
     return put(store, KEY, JSON.stringify({ v: VERSION, full: +s.full.toFixed(6), t: Math.round(s.t), on: on ? 1 : 0,
       dirt: s.dirt.map(function (x) { return +x.toFixed(6); }), tired: +s.tired.toFixed(6), nap: Math.round(s.nap),
       starveAt: Math.round(s.starveAt), filthAt: Math.round(s.filthAt), sickAt: Math.round(s.sickAt), wellAt: Math.round(s.wellAt), soothed: s.soothed,
-      sickPet: s.sickPet, sickTr: s.sickTr < 0 ? -1 : +s.sickTr.toFixed(6), shed: +s.shed.toFixed(6), trBak: s.trBak }));
+      sickPet: s.sickPet, sickTr: s.sickTr < 0 ? -1 : +s.sickTr.toFixed(6), shed: +s.shed.toFixed(6), trBak: s.trBak,
+      wishDay: s.wishDay, wish: s.wish, wishDone: s.wishDone }));
   }
 
   return { KEY: KEY, BAD_KEY: BAD_KEY, VERSION: VERSION, UP: UP, load: load, save: save };

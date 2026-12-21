@@ -137,7 +137,7 @@ test('要存的狀態本身是壞的：寫進去的還是合法的', function ()
 
 test('存檔裡只有遊戲狀態：v、full、t、on、dirt、tired、nap', function () {
   var s = mem(); SAVE.save(s, CARE.fresh(T0), 1);
-  assert.deepStrictEqual(Object.keys(JSON.parse(s.d[KEY])).sort(), ['dirt', 'filthAt', 'full', 'nap', 'on', 'shed', 'sickAt', 'sickPet', 'sickTr', 'soothed', 'starveAt', 't', 'tired', 'trBak', 'v', 'wellAt']);
+  assert.deepStrictEqual(Object.keys(JSON.parse(s.d[KEY])).sort(), ['dirt', 'filthAt', 'full', 'nap', 'on', 'shed', 'sickAt', 'sickPet', 'sickTr', 'soothed', 'starveAt', 't', 'tired', 'trBak', 'v', 'wellAt', 'wish', 'wishDay', 'wishDone']);
 });
 
 test('舊存檔（只有 full、t、on）：肚子不變，乾淨、不睏、醒著，版本號不變', function () {
@@ -189,6 +189,15 @@ test('C1 生病、熟度備份存了再讀都一樣；熟度那一格沒被碰',
   ['starveAt', 'filthAt', 'sickAt', 'wellAt', 'soothed', 'sickPet'].forEach(function (k) { assert.strictEqual(r[k], q.st[k], k); });
   near(r.sickTr, 0.62); near(r.shed, q.st.shed); assert.deepStrictEqual(r.trBak, { taro: 0.62 });
   assert.strictEqual(s.d['nienie.imp'], others()['nienie.imp']);
+});
+
+test('願望：存了再讀一樣；舊存檔沒有就是沒有願望；壞值當沒有', function () {
+  var s = mem(); SAVE.save(s, Object.assign(CARE.fresh(T0), { wishDay: 20270105, wish: 'eat', wishDone: 1 }), 1);
+  var r = SAVE.load(s, T0).st; assert.deepStrictEqual([r.wishDay, r.wish, r.wishDone], [20270105, 'eat', 1]);
+  [',"x":1', ',"wishDay":20270105,"wish":"<b>"', ',"wish":"eat"'].forEach(function (extra) {
+    var o = {}; o[KEY] = '{"v":1,"full":0.5,"t":' + T0 + ',"on":1' + extra + '}';
+    var q = SAVE.load(mem(o), T0); assert.strictEqual(q.status, 'ok'); assert.deepStrictEqual([q.st.wishDay, q.st.wish, q.st.wishDone], [0, '', 0]); assert.strictEqual(q.st.full, 0.5);
+  });
 });
 
 tests.forEach(function (t) {

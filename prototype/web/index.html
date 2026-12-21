@@ -132,7 +132,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
   <div class="tune-head"><b>調整面板</b><span>長按「捏捏」開關</span></div>
   <div id="care-box" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><b>養成</b><output id="care-read" style="font-weight:700"></output></div>
     <output id="care-read2" style="display:block;font-weight:700;text-align:right;margin:-4px 0 8px"></output>
-    <div class="tune-actions" style="flex-wrap:wrap"><button id="care-skip" style="flex-basis:28%">快轉 8 小時</button><button id="care-day" style="flex-basis:28%">快轉 1 天</button><button id="care-3day" style="flex-basis:28%">快轉 3 天</button><button id="care-full" style="flex-basis:28%">回到吃飽</button><button id="care-on" style="flex-basis:28%" aria-pressed="true">養成：開</button></div><small id="care-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
+    <div class="tune-actions" style="flex-wrap:wrap"><button id="care-skip" style="flex-basis:28%">快轉 8 小時</button><button id="care-day" style="flex-basis:28%">快轉 1 天</button><button id="care-3day" style="flex-basis:28%">快轉 3 天</button><button id="care-full" style="flex-basis:28%">回到吃飽</button><button id="care-on" style="flex-basis:28%" aria-pressed="true">養成：開</button><button id="care-wish" style="flex-basis:28%">重抽願望</button></div><small id="care-read3" style="display:block;margin-top:6px"></small><small id="care-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
   <div id="fam-box" style="margin:0 0 14px"><div style="margin-bottom:8px"><b>熟度</b></div><div class="tune-actions" style="flex-wrap:nowrap"><button data-fam="0">一</button><button data-fam="1">二</button><button data-fam="2">三</button><button data-fam="3">四</button><button id="fam-back">還原</button></div><small id="fam-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
   <div id="sliders"></div>
   <div class="tune-actions" id="cands"><button data-c="6">候選 6 黏滯 0.03</button><button data-c="19">候選 19 凍住</button><button data-c="2">候選 2 特別回彈</button><button data-c="41">41 對照：關橫檔</button><button data-c="21">21 回家慢</button><button data-c="22">22 放手餘韻</button><button data-c="23">23 呼吸</button><button data-c="25">25 滑脫</button><button data-c="26">26 黏連</button><button data-c="27">27 局部鼓</button><button data-c="33">33 家 0.46</button><button data-c="34">34 描邊粗細</button><button data-c="27v">v2.7 對照（舊外形）</button><button data-c="212">v2.12 對照（鏡頭最遠 0.45）</button><button data-c="219">v2.19 對照（不跟手、凹痕慢、沒有印象）</button><button data-c="220">v2.20 對照（整團只跟三成五）</button><button data-c="221">v2.21 對照（不出聲）</button><button data-c="222">v2.22 對照（沒眼睛、不睡、不回節奏、跳過來）</button><button data-c="223">v2.23 對照（身體小、反應小、揉沒反應）</button><button data-c="226">v2.26 對照（有眼睛、沒觸手、不變色）</button><button data-c="225">v2.25 對照（一碰就抓、凹痕小）</button><button data-c="224">v2.24 對照（放手一閃就回去）</button></div>
@@ -645,7 +645,7 @@ let tLife=0,releaseCount=0,nextSpecial=0,specialUntil=-1;   // 候選 19 的活�
 const WANDER={dx:0,dy:0,sx:0,sy:0,p:0,T:1,vx:0,vy:0,next:3,moving:false};
 // 養成版 A3 到 A5：養成那一層（檔尾的 RAISE、FOOD）只透過這個物件碰前面的程式。hk 餓的樣子 0 到 1（0 時下面每個接點都乘 1，跟 v2.68 逐點相同）；bulgeT 吞下去鼓一下；
 // look 眼睛要看的地方 [x,y]；down、release、step、draw 由養成那一層掛上來，養成關著時全部不作用
-const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null,shakeT:-9,sk:0,yawn:0,abed:false,woke:null,sick:0};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑；B3：shakeT 洗乾淨那一刻抖一下；B4：sk 睏的樣子 0 到 1、yawn 呵欠開多大 0 到 1、abed 哄睡的那一覺、woke 牠醒了就叫一聲（全是 0／false 時跟以前一樣）
+const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null,shakeT:-9,sk:0,yawn:0,abed:false,woke:null,sick:0,wishA:0};   // E1：wishA 頭上願望泡泡的濃淡 0 到 1；B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑；B3：shakeT 洗乾淨那一刻抖一下；B4：sk 睏的樣子 0 到 1、yawn 呵欠開多大 0 到 1、abed 哄睡的那一覺、woke 牠醒了就叫一聲（全是 0／false 時跟以前一樣）
 const PINCH={a:-1,b:-1,d0:1,next:.6};   // 第 24 條 兩指捏：起始距離與下一個 squish 門檻
 const BR={phase:0,tlPrev:0,amp:1,wave:0,deepAt:-99,grabStart:-1,jw:0,lift:0};   // jw：水母收縮量 0..1；lift：收縮推上去的高度（點）
 // 偽足（2026-11-01 多米：觸手會收回去，又從上面長出來；形變自由度很大、沒有固定形狀）：
@@ -4522,9 +4522,12 @@ function raiseSave(){if(RAISE.noSave||!RAISE.writable)return false;raiseRead();r
 function raiseRead(){if(!RAISE.on)return null;RAISE.st=CARE.advance(RAISE.st,RAISE.clock.now());return CARE.read(RAISE.st)}   // 關著回 null
 function raiseSwitch(on){on=on?1:0;if(on===RAISE.on)return;raiseRead();RAISE.on=on;if(on)RAISE.st=CARE.rebase(RAISE.st,RAISE.clock.now())}
 function raiseSkip(hours){if(RAISE.on)RAISE.clock.skip(hours*CARE.HOUR)}
-function raiseRefill(){if(RAISE.on){RAISE.st={...CARE.fresh(RAISE.clock.now()),trBak:CARE.sane(RAISE.st,0).trBak};SICK.was=false}}   // 面板「回到吃飽」：A4 有食物之前，快轉完只有這顆回得去
+function raiseRefill(){if(RAISE.on){const o=CARE.sane(RAISE.st,0);RAISE.st={...CARE.fresh(RAISE.clock.now()),trBak:o.trBak,wishDay:o.wishDay,wish:o.wish,wishDone:o.wishDone};SICK.was=false}}   // 面板「回到吃飽」：A4 有食物之前，快轉完只有這顆回得去
 const RAISE_NOTE={newer:'這份存檔是比較新的版本存的，這次不會存。',bad:'原本的存檔讀不出來，已經留一份備份，從吃飽重新開始。',nostore:'這個瀏覽器存不了東西，關掉就會忘記。'};
-function raisePanel(){const r=raiseRead(),b=$('care-on');$('care-read').textContent=r?'肚子 '+r.fullPct+'%'+(r.label?'　'+r.label:''):'養成關閉';b.textContent='養成：'+(r?'開':'關');b.setAttribute('aria-pressed',String(!!r));$('care-read2').textContent=r?'髒 '+r.dirtPct+'%　睏 '+r.tiredPct+'%'+(r.asleep?'　睡覺中':r.sleepy?'　想睡':'')+'　健康 '+r.healthPct+'%'+(r.healing?'　好轉中':r.sick?'　生病了':''):'';$('care-skip').disabled=!r;$('care-day').disabled=!r;$('care-3day').disabled=!r;$('care-full').disabled=!r;$('care-note').textContent=RAISE_NOTE[RAISE.status]||''}
+// 面板那一行：今天想要什麼、做了沒
+function wishText(r){const s=RAISE.st,now=RAISE.clock.now();if(!s.wish||s.wishDay!==CARE.dayOf(now))return r.sick?'今天沒有願望（生病中）':'今天還沒有願望';
+  return'今天想要：'+{eat:'吃草莓',wash:'揉乾淨',sleep:'摸到睡著',purr:'輕輕揉'}[s.wish]+(s.wishDone?'　做了':CARE.wishShow(s,now)?'　還沒做':'　還沒做（現在做不到，泡泡收著）')}
+function raisePanel(){const r=raiseRead(),b=$('care-on');$('care-read').textContent=r?'肚子 '+r.fullPct+'%'+(r.label?'　'+r.label:''):'養成關閉';b.textContent='養成：'+(r?'開':'關');b.setAttribute('aria-pressed',String(!!r));$('care-read2').textContent=r?'髒 '+r.dirtPct+'%　睏 '+r.tiredPct+'%'+(r.asleep?'　睡覺中':r.sleepy?'　想睡':'')+'　健康 '+r.healthPct+'%'+(r.healing?'　好轉中':r.sick?'　生病了':''):'';$('care-skip').disabled=!r;$('care-day').disabled=!r;$('care-3day').disabled=!r;$('care-full').disabled=!r;$('care-note').textContent=RAISE_NOTE[RAISE.status]||'';$('care-read3').textContent=r?wishText(r):'';$('care-wish').disabled=!r||r.sick}
 $('care-skip').addEventListener('click',()=>{raiseSkip(8);raiseSave();raisePanel()});
 $('care-day').addEventListener('click',()=>{raiseSkip(24);raiseSave();raisePanel()});
 $('care-3day').addEventListener('click',()=>{raiseSkip(72);raiseSave();raisePanel()});
@@ -4704,6 +4707,44 @@ $('fam-box').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(k!=null){if(!has)FAM.before={id,tr:IMP.tr};IMP.tr=FAMK.mid[+k]}else if(has){IMP.tr=FAM.before.tr;FAM.before=null}
   impSave(true);famPanel()});
 setInterval(()=>{if(!$('tune').classList.contains('hidden'))famPanel()},500);famPanel();
+/* 養成版 E1：每天的願望（.vibe/標準清單.md「養成版 組塊 E」）。抽哪一個、做不做得到全在 care.js（wishRoll、wishShow）；這裡做三件事：換天就抽並存檔、頭上畫泡泡、面板那一行。
+   只在窗台場景、養成開著時作用（foodLive）。泡泡畫在身體外面，不碰身體的點、不抽 Math.random。睡著、生病、開場、現在做不到的時候淡掉收起來。 */
+const WISHK={r:24,ease:.22,dx:.66,ink:'#5a3a2e'};
+const WISH={kind:'',salt:0,box:null};   // kind 泡泡裡畫的是哪一個（淡出時還留著）；salt 重抽幾次；box 這一幀泡泡在畫面上的圓 [x,y,半徑]（CSS 點，自測和截圖量它）
+function wishStep(dt){WISH.box=null;if(!foodLive()){CAREFX.wishA=0;WISH.kind='';return}
+  const q=CARE.wishRoll(RAISE.st,RAISE.clock.now(),SLIMES[SLIME].seed);RAISE.st=q.st;if(q.changed)raiseSave();
+  const k=SLP.on||CAREFX.sick>.05||INTRO.on&&!INTRO.mini?'':CARE.wishShow(RAISE.st,RAISE.clock.now());if(k)WISH.kind=k;
+  CAREFX.wishA+=((k?1:0)-CAREFX.wishA)*(1-Math.exp(-dt/WISHK.ease));if(!k&&CAREFX.wishA<.02)CAREFX.wishA=0}
+// 四個圖示：平塗、粗描邊，畫在半徑 24 的泡泡裡（原點是泡泡中心）
+function wishIcon(kind){const ink=WISHK.ink;ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=ink;ctx.lineWidth=2.4;
+  const fill=c=>{ctx.fillStyle=c;ctx.fill();ctx.stroke()},dot=(x,y,r,c)=>{ctx.beginPath();ctx.arc(x,y,r,0,7);fill(c)};
+  if(kind==='eat'){ctx.beginPath();ctx.moveTo(0,13);ctx.bezierCurveTo(-16,4,-13,-12,0,-7);ctx.bezierCurveTo(13,-12,16,4,0,13);fill('#ee5b55');
+    ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(-9,-11);ctx.lineTo(-2,-10);ctx.lineTo(0,-15);ctx.lineTo(2,-10);ctx.lineTo(9,-11);ctx.closePath();fill('#7fb866');
+    ctx.fillStyle='#ffe9b8';for(const [x,y] of [[-5,-1],[4,1],[-1,6]]){ctx.beginPath();ctx.ellipse(x,y,1.2,1.8,0,0,7);ctx.fill()}}
+  else if(kind==='wash'){ctx.save();ctx.rotate(-.18);ctx.beginPath();ctx.roundRect(-13,0,24,13,6);fill('#ffb8cc');ctx.restore();
+    dot(-6,-6,6.5,'#cdeeff');dot(6,-9,4.5,'#cdeeff');dot(10,0,3,'#cdeeff');ctx.strokeStyle='#ffffff';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(-6,-6,3.4,3.4,4.6);ctx.stroke()}
+  else if(kind==='sleep'){ctx.beginPath();ctx.arc(-2,1,13,.5,4.9);ctx.bezierCurveTo(-7,-4,-2,10,9.4,7.2);ctx.closePath();fill('#ffd45c');
+    ctx.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?2:6;ctx[i?'lineTo':'moveTo'](9+r*Math.cos(a),-8+r*Math.sin(a))}ctx.closePath();ctx.lineWidth=1.8;fill('#ffd45c')}
+  else if(kind==='purr'){   // 一隻手加兩道摸過去的弧線
+    ctx.save();ctx.translate(2,1);ctx.rotate(-.35);const part=(w,c)=>{ctx.strokeStyle=c;ctx.lineWidth=w;for(const [x0,y0,x1,y1] of [[-5,3,-6,-9],[0,3,0,-11],[5,3,6,-8],[-5,7,-11,0]]){ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke()}ctx.beginPath();ctx.ellipse(0,5,7,7,0,0,7);ctx.lineWidth=w-5.6;ctx.stroke()};
+    part(9.6,ink);part(5.4,'#ffd2a8');ctx.fillStyle='#ffd2a8';ctx.beginPath();ctx.ellipse(0,5,6.4,6.4,0,0,7);ctx.fill();ctx.restore();
+    ctx.strokeStyle=ink;ctx.lineWidth=2.2;for(const r of [15,19.5]){ctx.beginPath();ctx.arc(1,0,r,2.75,3.55);ctx.stroke()}}}
+function wishBubble(x,y,r,a,s,tx,ty){ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#fffaf3';ctx.strokeStyle=WISHK.ink;ctx.lineWidth=2.6;
+  if(tx!=null)for(const [q,rr] of [[.3,.2],[.62,.11]]){const d=Math.hypot(tx-x,ty-y)||1,m=r*s+d*q*.4;ctx.beginPath();ctx.arc(x+(tx-x)/d*m,y+(ty-y)/d*m,r*rr*s,0,7);ctx.fill();ctx.stroke()}
+  ctx.translate(x,y);ctx.scale(s*r/24,s*r/24);ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.fill();ctx.stroke();wishIcon(WISH.kind);ctx.restore()}
+// 泡泡放哪：頭頂右上方（右邊放不下就左上方）；上面頂到按鈕列就往下壓、同時往旁邊讓開眼睛。回世界座標
+function wishPlace(){let top=1e9;for(const i of bnd)top=Math.min(top,Y[i]);const v=viewV(),z=CAM.z,r=WISHK.r,m=r+5,xc=globalC.xc;
+  const sx=x=>(x-CAM.x)*z+v.x,wx=x=>(x-v.x)/z+CAM.x,lim=wx(0)+m/z,lim2=wx(W)-m/z,minY=(WISHK.top()+m-v.y)/z+CAM.y;
+  let side=sx(xc+R*WISHK.dx)+m>W?-1:1,x=xc+side*R*WISHK.dx,y=top-r*.55;
+  if(y<minY){y=minY;x=xc+side*R*1.02;if(sx(x)+side*m>W||sx(x)+side*m<0){side=-side;x=xc+side*R*1.02}}
+  return[Math.max(lim,Math.min(lim2,x)),y+Math.sin(t*2.1)*2,y>top?null:xc+side*R*.42,top+R*.2]}   // 被按鈕列壓到頭頂以下時不畫那兩顆小圓
+WISHK.top=()=>{let y=0;for(const e of [document.querySelector('.bar.top'),$('view')])if(e)y=Math.max(y,e.getBoundingClientRect().bottom);return y-cv.getBoundingClientRect().top+4};   // 上面的按鈕列和「聲音／背景／窗外」那幾列
+function wishDraw(){if(!foodLive())return;const a=CAREFX.wishA;if(!(a>.02)||!WISH.kind)return;const [x,y,tx,ty]=wishPlace(),v=viewV(),z=CAM.z;
+  WISH.box=[(x-CAM.x)*z+v.x,(y-CAM.y)*z+v.y,WISHK.r*z];
+  ctx.save();ctx.setTransform(DPR*z,0,0,DPR*z,DPR*(v.x-z*CAM.x),DPR*(v.y-z*CAM.y));wishBubble(x,y,WISHK.r,a,.7+.3*a,tx,ty);ctx.restore()}
+function wishReroll(){if(!RAISE.on)return;const q=CARE.wishRoll(RAISE.st,RAISE.clock.now(),SLIMES[SLIME].seed,++WISH.salt);RAISE.st=q.st;raiseSave()}
+{const s0=CAREFX.step,d0=CAREFX.draw;CAREFX.step=dt=>{s0(dt);wishStep(dt)};CAREFX.draw=()=>{d0();wishDraw()}}
+$('care-wish').addEventListener('click',()=>{wishReroll();raisePanel()});
 </script>
 </body>
 </html>

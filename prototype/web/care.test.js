@@ -149,11 +149,12 @@ test('餓的樣子要多明顯：不餓 0，剛餓 0.5 出頭，33% 是 0.67，�
   near(CARE.read({ full: 0.49, t: T0 }).hungerK, 0.51); near(CARE.read({ full: 1 / 3, t: T0 }).hungerK, 2 / 3); assert.strictEqual(CARE.read({ full: 0, t: T0 }).hungerK, 1);
 });
 
-test('這個檔沒有偷讀系統時間：Date 只出現在 makeClock 的預設值', function () {
+test('這個檔沒有偷讀系統時間：Date 只有 makeClock 的預設值，和把傳進來的時間換算成日期', function () {
   var src = require('fs').readFileSync(require('path').join(__dirname, 'care.js'), 'utf8');
   var code = src.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
-  var hits = code.match(/\bDate\b/g) || [];
+  var hits = code.replace('new Date(num(now, NaN))', '').match(/\bDate\b/g) || [];
   assert.strictEqual(hits.length, 1, 'Date 出現 ' + hits.length + ' 次');
+  assert.ok(/Date\.now\(\)/.test(code));
   assert.ok(!/\b(document|window|localStorage|performance)\b/.test(code), '引擎不准碰畫面和存檔');
 });
 
@@ -337,6 +338,72 @@ test('健康欄位是壞資料：夾回範圍、不當掉', function () {
     assert.ok(s.shed >= 0 && s.shed <= 1 && s.sickTr >= -1 && s.sickTr <= 1);
     Object.keys(s.trBak).forEach(function (k) { assert.ok(s.trBak[k] >= 0 && s.trBak[k] <= 1); });
   });
+});
+
+// ── E1 每日願望 ──
+var D = function (day, hour) { return new Date(2027, 0, day, hour || 9).getTime(); };
+var roll = function (st, now, seed, salt) { return CARE.wishRoll(st, now, seed === undefined ? 5 : seed, salt); };
+
+test('願望：換天才抽；同一天再問是同一個、不改狀態', function () {
+  var a = roll(CARE.fresh(D(5)), D(5));
+  assert.strictEqual(a.changed, true); assert.strictEqual(a.st.wishDay, 20270105); assert.strictEqual(a.st.wishDone, 0);
+  assert.strictEqual(a.st.wish, 'purr', '剛裝好只有揉得到');
+  for (var h = 10; h < 24; h++) { var b = roll(a.st, D(5, h)); assert.strictEqual(b.changed, false); assert.strictEqual(b.st.wish, a.st.wish); }
+  assert.strictEqual(roll(a.st, D(6, 0)).st.wishDay, 20270106);
+});
+
+test('願望：可重現（日期加種子）；四種都抽得到；做不到的不抽', function () {
+  var need = function (now) { return { v: 1, full: 0.2, t: now, dirt: [1, 1, 0, 0, 0, 0], tired: 0.9 }; }, seen = {};
+  for (var d = 1; d <= 60; d++) { var w = roll(need(D(d)), D(d)).st.wish; seen[w] = 1; assert.strictEqual(roll(need(D(d)), D(d)).st.wish, w); }
+  assert.deepStrictEqual(Object.keys(seen).sort(), ['eat', 'purr', 'sleep', 'wash']);
+  for (var e = 1; e <= 60; e++) assert.strictEqual(roll(CARE.fresh(D(e)), D(e), e).st.wish, 'purr', '吃飽、乾淨、不睏只剩揉');
+  for (var f = 1; f <= 30; f++) assert.notStrictEqual(roll({ v: 1, full: 1, t: D(f), tired: 0.9, nap: D(f) }, D(f)).st.wish, 'sleep', '睡著了不抽想睡');
+});
+
+test('願望：做不到、生病、不是今天、做過了都不畫泡泡', function () {
+  var st = { v: 1, full: 0.2, t: D(5), wishDay: 20270105, wish: 'eat' };
+  assert.strictEqual(CARE.wishShow(st, D(5)), 'eat');
+  assert.strictEqual(CARE.wishShow(Object.assign({}, st, { full: 1 }), D(5)), '', '已經飽了');
+  assert.strictEqual(CARE.wishShow(Object.assign({}, st, { sickAt: D(4) }), D(5)), '');
+  assert.strictEqual(CARE.wishShow(st, D(6)), '');
+  assert.strictEqual(CARE.wishShow(Object.assign({}, st, { wishDone: 1 }), D(5)), '');
+  assert.strictEqual(CARE.wishShow({ v: 1, full: 1, t: D(5), wishDay: 20270105, wish: 'purr', nap: D(5) }, D(5)), '', '睡著');
+});
+
+test('願望：生病不產生；當天有的留著等好了；隔天生病舊的清掉', function () {
+  var sick = { v: 1, full: 0, t: D(5), sickAt: D(4) };
+  var a = roll(sick, D(5)); assert.strictEqual(a.st.wish, ''); assert.strictEqual(a.changed, false);
+  var had = Object.assign({ wishDay: 20270105, wish: 'purr' }, sick);
+  assert.strictEqual(roll(had, D(5)).st.wish, 'purr');
+  var next = roll(had, D(6)); assert.strictEqual(next.st.wish, ''); assert.strictEqual(next.st.wishDay, 0); assert.strictEqual(next.changed, true);
+});
+
+test('願望：時間倒退不重抽，改記成今天，隔天照常換新的', function () {
+  var st = { v: 1, full: 1, t: D(9), wishDay: 20270109, wish: 'purr', wishDone: 1 };
+  var a = roll(st, D(5)); assert.strictEqual(a.st.wishDay, 20270105); assert.strictEqual(a.st.wishDone, 1); assert.strictEqual(a.st.wish, 'purr');
+  var b = roll(a.st, D(6)); assert.strictEqual(b.st.wishDay, 20270106); assert.strictEqual(b.st.wishDone, 0);
+});
+
+test('願望：面板重抽會換一種；只有一種可抽就還是那種', function () {
+  var st = { v: 1, full: 0.2, t: D(5), dirt: [1, 1, 0, 0, 0, 0], tired: 0.9 }, cur = roll(st, D(5)).st;
+  for (var i = 1; i <= 20; i++) { var nx = roll(cur, D(5), 5, i).st; assert.notStrictEqual(nx.wish, cur.wish); assert.strictEqual(nx.wishDone, 0); cur = nx; }
+  assert.strictEqual(roll(roll(CARE.fresh(D(5)), D(5)).st, D(5), 5, 1).st.wish, 'purr');
+});
+
+test('願望：時間走、餵、洗、睡、重新定時間都帶著走', function () {
+  var s = { v: 1, full: 0.2, t: D(5), dirt: [1, 0, 0, 0, 0, 0], tired: 0.9, wishDay: 20270105, wish: 'wash', wishDone: 1 };
+  var keep = function (x) { assert.deepStrictEqual([x.wishDay, x.wish, x.wishDone], [20270105, 'wash', 1]); };
+  keep(CARE.sane(s, D(5))); keep(CARE.advance(s, D(5, 12))); keep(CARE.rebase(s, D(5, 12))); keep(CARE.feed(s, D(5)).st); keep(CARE.wash(s, D(5), -1).st);
+  keep(CARE.sleep(s, D(5)).st); keep(CARE.wake(CARE.sleep(s, D(5)).st, D(5, 10)).st);
+});
+
+test('願望欄位是壞資料或舊資料：當作沒有願望', function () {
+  [{}, { wish: 'fly', wishDay: 20270105 }, { wish: 'eat', wishDay: 'x' }, { wish: 'eat', wishDay: -1 }, { wish: 'eat', wishDay: 1e99 }, { wish: 'eat', wishDay: 20270105.5 },
+    { wish: 5, wishDay: 20270105, wishDone: 'yes' }, { wish: '__proto__', wishDay: 20270105 }].forEach(function (raw) {
+    var s = CARE.sane(Object.assign({ v: 1, full: 1, t: D(5) }, raw), D(5));
+    assert.deepStrictEqual([s.wishDay, s.wish, s.wishDone], [0, '', 0]);
+  });
+  assert.strictEqual(roll(CARE.fresh(D(5)), NaN).changed, false); assert.strictEqual(roll(CARE.fresh(D(5)), 1e99).st.wish, '');
 });
 
 tests.forEach(function (t) {

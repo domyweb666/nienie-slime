@@ -55,12 +55,24 @@
   }
   // 健康那幾格。starveAt／filthAt 肚子、髒度見底的時刻；sickAt 生病的時刻；wellAt 開始及格的時刻（都是 0 表示沒有）；
   // soothed 這次生病哄睡過；sickPet／sickTr 生病前是哪一隻、熟度多少（-1 還沒記）；shed 這次已經扣掉多少熟度；trBak 舊值備份。
-  function healthy() { return { starveAt: 0, filthAt: 0, sickAt: 0, wellAt: 0, soothed: 0, sickPet: '', sickTr: -1, shed: 0, trBak: {} }; }
+  function healthy() { return { starveAt: 0, filthAt: 0, sickAt: 0, wellAt: 0, soothed: 0, sickPet: '', sickTr: -1, shed: 0, trBak: {}, wishDay: 0, wish: '', wishDone: 0 }; }
   // 組一個狀態
   function make(full, t, dirt, tired, nap, health) {
     var h = health || healthy();
     return { v: 1, full: full, t: t, dirt: dirt, tired: tired, nap: nap, starveAt: h.starveAt, filthAt: h.filthAt, sickAt: h.sickAt, wellAt: h.wellAt,
-      soothed: h.soothed, sickPet: h.sickPet, sickTr: h.sickTr, shed: h.shed, trBak: h.trBak };
+      soothed: h.soothed, sickPet: h.sickPet, sickTr: h.sickTr, shed: h.shed, trBak: h.trBak, wishDay: h.wishDay || 0, wish: h.wish || '', wishDone: h.wishDone || 0 };
+  }
+
+  // 每日願望（E1）。wishDay 是哪一天抽的（本地日期 20270105 這種整數，0 是沒有）；wish 牠想要什麼；wishDone 做到了沒。
+  // 這三格跟健康那幾格放同一包帶著走（make 的 h）。壞值一律當作沒有願望。
+  var WISHES = ['eat', 'wash', 'sleep', 'purr'];
+  function dayOf(now) {
+    var d = new Date(num(now, NaN)), y = d.getFullYear();
+    return y >= 1970 && y <= 9999 ? y * 10000 + (d.getMonth() + 1) * 100 + d.getDate() : 0;
+  }
+  function wishOf(s) {
+    var day = num(s.wishDay, 0), ok = WISHES.indexOf(s.wish) >= 0 && day === Math.floor(day) && day >= 19700101 && day <= 99991231;
+    return ok ? { wishDay: day, wish: s.wish, wishDone: s.wishDone ? 1 : 0 } : { wishDay: 0, wish: '', wishDone: 0 };
   }
 
   // 剛裝好：吃飽、乾淨、不睏、醒著、健康。
@@ -72,8 +84,9 @@
     var t = num(s.t, n), nap = num(s.nap, 0);
     var when = function (x) { x = num(x, 0); return x > 0 ? Math.min(x, t) : 0; };
     var sickTr = num(s.sickTr, -1);
+    var w = wishOf(s);
     return make(clamp01(num(s.full, 1)), t, spots(s.dirt), clamp01(num(s.tired, 0)), nap > 0 ? Math.min(nap, t) : 0,
-      { starveAt: when(s.starveAt), filthAt: when(s.filthAt), sickAt: when(s.sickAt), wellAt: when(s.wellAt), soothed: s.soothed ? 1 : 0,
+      { wishDay: w.wishDay, wish: w.wish, wishDone: w.wishDone, starveAt: when(s.starveAt), filthAt: when(s.filthAt), sickAt: when(s.sickAt), wellAt: when(s.wellAt), soothed: s.soothed ? 1 : 0,
         sickPet: typeof s.sickPet === 'string' ? s.sickPet.slice(0, 24) : '', sickTr: sickTr >= 0 ? clamp01(sickTr) : -1, shed: clamp01(num(s.shed, 0)), trBak: backups(s.trBak) });
   }
 
@@ -112,7 +125,7 @@
     if (!isFinite(n)) return s;
     var move = function (x) { return x ? Math.max(1, x + (n - s.t)) : 0; };
     return make(s.full, n, s.dirt, s.tired, move(s.nap), { starveAt: move(s.starveAt), filthAt: move(s.filthAt), sickAt: move(s.sickAt), wellAt: move(s.wellAt),
-      soothed: s.soothed, sickPet: s.sickPet, sickTr: s.sickTr, shed: s.shed, trBak: s.trBak });
+      soothed: s.soothed, sickPet: s.sickPet, sickTr: s.sickTr, shed: s.shed, trBak: s.trBak, wishDay: s.wishDay, wish: s.wish, wishDone: s.wishDone });
   }
 
   // 時間走到 now：肚子照比例往下掉，到 0 就停；髒照順序往斑裡填；醒著越來越睏，睡著越睡越不睏。
@@ -213,6 +226,46 @@
   // 現在是不是生病（E1 的每日願望問這個）。
   function isSick(state) { return sane(state, 0).sickAt > 0; }
 
+  // 這個願望現在做不做得到（抽的時候、畫泡泡的時候都問它）。抽「想洗」要有一塊看得清楚的斑（0.3），之後只要還有斑就算。
+  function doable(s, kk, kind, drawing) {
+    if (kind === 'eat') return s.full < kk.eatBelow;
+    if (kind === 'wash') return s.dirt.some(function (v) { return v >= (drawing ? 0.3 : 0.05); });
+    if (kind === 'sleep') return !s.nap && s.tired >= kk.sleepyAt - 1e-9;
+    return kind === 'purr' && (drawing || !s.nap);
+  }
+  // 日期加種子的亂數（同樣的輸入永遠同一個數），0 以上、1 以下。
+  function hash01(a, b) {
+    var x = (Math.imul(a >>> 0, 2654435761) ^ Math.imul((b >>> 0) + 1, 1597334677)) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 2246822507) >>> 0; x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0;
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  }
+  // 換天就抽今天的願望。seed 是寵物的種子；salt 大於 0 是面板的「重抽」（當天也換，盡量換成別種）。回 { st 新狀態, changed 有沒有改到願望 }。
+  // 同一天不重抽。日期倒退（手機時間往回調、快轉過再重開）只把日期改記成今天，願望和做了沒照舊。
+  // 生病不抽；舊的那天的願望直接清掉。
+  function wishRoll(state, now, seed, salt, k) {
+    var kk = knobs(k), s = advance(state, now, kk), day = dayOf(now);
+    if (!day) return { st: s, changed: false };
+    var again = num(salt, 0) > 0;
+    if (s.wish && !again) {
+      if (s.wishDay === day) return { st: s, changed: false };
+      if (s.wishDay > day) { s.wishDay = day; return { st: s, changed: true }; }
+    }
+    if (s.sickAt) {
+      if (!s.wish || s.wishDay === day) return { st: s, changed: false };
+      s.wishDay = 0; s.wish = ''; s.wishDone = 0; return { st: s, changed: true };
+    }
+    var pool = WISHES.filter(function (w) { return doable(s, kk, w, true); });
+    if (again && pool.length > 1) pool = pool.filter(function (w) { return w !== s.wish; });
+    s.wish = pool[Math.floor(hash01(day, num(seed, 0) + num(salt, 0) * 7919) * pool.length)];
+    s.wishDay = day; s.wishDone = 0;
+    return { st: s, changed: true };
+  }
+  // 現在泡泡該畫什麼：'' 就是不畫（沒願望、不是今天的、做過了、生病、現在做不到）。
+  function wishShow(state, now, k) {
+    var kk = knobs(k), s = advance(state, now, kk);
+    return s.wish && !s.wishDone && !s.sickAt && s.wishDay === dayOf(now) && doable(s, kk, s.wish, false) ? s.wish : '';
+  }
+
   // 生病扣熟度。pet 是哪一隻，tr 是牠現在的熟度（0 到 1）。回 { st 新狀態, tr 熟度該是多少 }。
   // 呼叫的人要先把 st 存起來（裡面有舊值備份），存成功了才可以把新的 tr 寫回熟度存檔。
   // 健康、不是生病時記下的那一隻：熟度原樣。扣的量以 0.001 為一格，生病前的熟度是底，最多扣到剩 trFloor。
@@ -244,5 +297,5 @@
     };
   }
 
-  return { K: K, SPOTS: SPOTS, HOUR: HOUR, fresh: fresh, sane: sane, rebase: rebase, advance: advance, read: read, feed: feed, wash: wash, sleep: sleep, wake: wake, isSick: isSick, toll: toll, makeClock: makeClock };
+  return { K: K, SPOTS: SPOTS, HOUR: HOUR, WISHES: WISHES, dayOf: dayOf, wishRoll: wishRoll, wishShow: wishShow, fresh: fresh, sane: sane, rebase: rebase, advance: advance, read: read, feed: feed, wash: wash, sleep: sleep, wake: wake, isSick: isSick, toll: toll, makeClock: makeClock };
 });
