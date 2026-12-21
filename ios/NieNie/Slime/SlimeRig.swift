@@ -7716,7 +7716,8 @@ final class SlimeRig {
                 if Double.random(in: 0..<1, using: &rng) < 0.45 + 0.15 * exLevel() { eyeSX = 0; eyeSY = 0 }
                 else { let a = Double.random(in: 0..<(2 * .pi), using: &rng), k = (0.5 + Double.random(in: 0..<0.5, using: &rng)) * (params.gazeAmp > 0.1 ? 0.5 : 1); eyeSX = cos(a) * k; eyeSY = sin(a) * k * 0.7 }   // v2.24: idle glances do not grow with gazeAmp
             }
-            o = (eyeSX, eyeSY)
+            let stare: Double = care?.stare ?? 0   // 養成：熟了，東看西看之前多看你一下
+            o = stare > 0 && t >= eyeUser && t < eyeUser + stare ? (0, 0) : (eyeSX, eyeSY)
         }
         let kg = 1 - exp(-dt / 0.06)
         eyeGX += (o!.0 - eyeGX) * kg; eyeGY += (o!.1 - eyeGY) * kg
@@ -7742,7 +7743,7 @@ final class SlimeRig {
         eyePoseStep(dt)   // v2.29: keep the face inside the body
         if let g, g.peak / R > 5 && bodyStretch(g) > 0.8 && (!roughOn || g.yank) { eyeSqU = t + 0.45 }   // a yank squeezes them shut (one finger drags it along, it rarely strains to flee)
         let moodGlad: Bool = brainM > 0.45 && t < eyeUser && g == nil   // v2.63 心情: in a good mood, ∩ while it looks at you
-        let happy = moodGlad || purr > 0.3 || (t >= happyT && t - happyT < 1.6) || (e4On && e4Wave) || t < echoJoyUntil || t - snwLast < 1.2   // v2.31: shaken, ∩ like on a ride
+        let happy = moodGlad || purr > 0.3 || (t >= happyT && t - happyT < 1.6) || (e4On && e4Wave) || t < echoJoyUntil || t - snwLast < 1.2 || t < (care?.smileT ?? -9)   // v2.31: shaken, ∩ like on a ride; 養成：撒嬌
         let squeeze = moodStrain > 0.4 || tickOn || (escOn && t - escT0 < 0.5) || t < eyeSqU
         var mode: EyeMode = slpK > 0.65 ? .sleep : (squeeze ? .squeeze : (happy ? .happy : .open))
         let sbb: Double? = params.slowBlink >= 0.5 ? sblStep(dt, mode) : nil   // v2.64 D8 慢眨：這段換回睜眼的形狀，眨眼量照慢眨的曲線
@@ -9812,6 +9813,14 @@ extension SlimeRig {
         slpOn = true; lifeSt = .sleep; cutSniffs()
         if t < 2 { slpK = 1 }
     }
+    /// 熟度第四段可以撒嬌的時候：5 秒沒人碰、醒著、沒在逃、走路、找你、進場，在窗台上休息或張望
+    var careIdle: Bool {
+        t - lastTouch > 5 && !slpOn && !escOn && !gaitOn && !e4On && !introOn && sillPlane == .room && !sillAir && sillRoute == nil && (lifeSt == .rest || lifeSt == .look)
+    }
+    /// 撒嬌：看你久一點、搖偽足
+    func careCuddle() { eyeUser = max(eyeUser, t + 2.4); wagT = t + 0.15 }
+    /// 面板「熟度」測試按鈕：只改熟度這個數字
+    func careSetTrust(_ v: Double) { impTrust = v }
     /// 洗乾淨很開心
     func careHappy() { happyT = t; voiceLast = -9; voice("happy", 0.7) }
     /// 自己走到窗台上的那個位置（睡著就先醒）

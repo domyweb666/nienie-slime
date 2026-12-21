@@ -89,6 +89,8 @@ final class SlimeView: UIView {
     private let skinMesh = SkinMesh()
     private var litPath: CGPath?
     private let blushLayers = [CAGradientLayer(), CAGradientLayer()]
+    private let blush2Layers = [CAGradientLayer(), CAGradientLayer()]   // 養成：熟了腮紅深一點（同一塊再疊一次）
+    private let eyeLight2Layer = CAShapeLayer()                          // 養成：第二顆亮點
     // v2.57 新六隻的招牌 (web drawFx): on the jelly skin, under the blush and the eyes, clipped to the body by litGroup
     private let fxGroup = CALayer()
     private let fxStainLayers = (0..<6).map { _ in CAGradientLayer() }, fxCoreLayers = (0..<22).map { _ in CAGradientLayer() }
@@ -192,15 +194,16 @@ final class SlimeView: UIView {
         fxCapGrad.mask = fxCapMask; fxCapGrad.startPoint = CGPoint(x: 0.5, y: 0); fxCapGrad.endPoint = CGPoint(x: 0.5, y: 1); fxCapGrad.isHidden = true; fxGroup.addSublayer(fxCapGrad)
         fxPearlLayer.fillColor = UIColor(red: 43 / 255, green: 27 / 255, blue: 20 / 255, alpha: 0.92).cgColor; fxPearlLitLayer.fillColor = UIColor(red: 98 / 255, green: 64 / 255, blue: 46 / 255, alpha: 0.5).cgColor   // no white glint (多米 11-22): a lighter brown makes it round
         fxGroup.addSublayer(fxPearlLayer); fxGroup.addSublayer(fxPearlLitLayer)
-        for l in blushLayers { l.type = .radial; l.startPoint = CGPoint(x: 0.5, y: 0.5); l.endPoint = CGPoint(x: 1, y: 1); l.isHidden = true; litGroup.addSublayer(l) }
+        for l in blushLayers + blush2Layers { l.type = .radial; l.startPoint = CGPoint(x: 0.5, y: 0.5); l.endPoint = CGPoint(x: 1, y: 1); l.isHidden = true; litGroup.addSublayer(l) }
         litGroup.addSublayer(fogLayer)
         for (k, l) in glitLayers.enumerated() { l.fillColor = glitColors[k].cgColor; litGroup.addSublayer(l) }
         litGroup.addSublayer(glowLayer)
         haloLayer.zPosition = 0.5
         layer.addSublayer(haloLayer)
         eyeLightLayer.fillColor = UIColor.white.cgColor
+        eyeLight2Layer.fillColor = UIColor.white.cgColor
         eyeLineLayer.fillColor = nil; eyeLineLayer.lineCap = .round; eyeLineLayer.lineJoin = .round
-        litGroup.addSublayer(eyeFillLayer); litGroup.addSublayer(eyeLightLayer); litGroup.addSublayer(eyeLineLayer)
+        litGroup.addSublayer(eyeFillLayer); litGroup.addSublayer(eyeLightLayer); litGroup.addSublayer(eyeLight2Layer); litGroup.addSublayer(eyeLineLayer)
         outlineLayer.fillColor = nil
         outlineLayer.lineJoin = .round
         layer.addSublayer(outlineLayer)
@@ -332,6 +335,10 @@ final class SlimeView: UIView {
             rr += (pp.0 * q - rr) * k; gg += (pp.1 * q - gg) * k; bb += (pp.2 * q - bb) * k
         }
         rr += (255 - rr) * 0.22 * w; gg += (255 - gg) * 0.22 * w; bb += (255 - bb) * 0.22 * w
+        if let k = rig.care?.tintK, k > 0 {   // 養成：熟度階段越高越暖、越亮
+            let q: Double = shade ? 0.86 : 1, c = CareLayer.famColor
+            rr += (c.r * q - rr) * k; gg += (c.g * q - gg) * k; bb += (c.b * q - bb) * k
+        }
         // v2.27 mood colour: towards the mood's colour, by the same share for every slime
         let mC: Double = rig.mcC, mS: Double = rig.mcS, mW: Double = rig.mcW, mZ: Double = rig.mcZ, sum: Double = mC + mS + mW + mZ, A: Double = rig.params.moodColor
         if A > 0 && sum > 0.002 {
@@ -385,7 +392,7 @@ final class SlimeView: UIView {
             if let j = jelly { j.layer.frame = bounds; j.resize(width: Int(size.width.rounded()), height: Int(size.height.rounded()), scale: window?.screen.scale ?? UIScreen.main.scale) }
             sceneKey = ""
             for l in ([shadowLayer, shadeLayer, litGroup, litMask, baseLayer, dentShadeLayer, dentLitLayer, highlightLayer, outlineLayer, flashLayer,
-                       eyeFillLayer, eyeLightLayer, eyeLineLayer, twinGroup, twinMask, twinBaseLayer, twinBulge, twinEyeFill, twinEyeLight, twinEyeLine] as [CALayer])
+                       eyeFillLayer, eyeLightLayer, eyeLight2Layer, eyeLineLayer, twinGroup, twinMask, twinBaseLayer, twinBulge, twinEyeFill, twinEyeLight, twinEyeLine] as [CALayer])
                       + (speckLayers as [CALayer]) + (trailLayers as [CALayer]) + (twinRings as [CALayer]) {
                 l.frame = bounds
             }
@@ -840,7 +847,7 @@ final class SlimeView: UIView {
             jelly?.layer.isHidden = true
             fxGroup.isHidden = true
             hideRubTrail()   // v2.64 B9：平塗皮照舊畫自己那條一暗一亮的溝（trailLayers）
-            for l in blushLayers { l.isHidden = true }
+            for l in blushLayers + blush2Layers { l.isHidden = true }
             for l in [bubbleRing, bubbleDot, causticShade, causticLight] as [CALayer] { l.isHidden = true }
             return
         }
@@ -924,14 +931,19 @@ final class SlimeView: UIView {
         if let e = rig.eyeView {
             let S = e.size * z, l = rig.toScreen(e.lx, e.ly), r = rig.toScreen(e.rx, e.ry), a = atan2(r.y - l.y, r.x - l.x)
             let pink0 = UIColor(red: 1, green: 132 / 255, blue: 150 / 255, alpha: 0.72).cgColor, pink1 = UIColor(red: 1, green: 132 / 255, blue: 150 / 255, alpha: 0.42).cgColor, pink2 = UIColor(red: 1, green: 132 / 255, blue: 150 / 255, alpha: 0).cgColor
+            let bk: Double = rig.care?.blushK ?? 1   // 養成：熟了腮紅大一點
             for (k, (x0, y0, sd)) in [(l.x, l.y, -1.0), (r.x, r.y, 1.0)].enumerated() {
                 let bl = blushLayers[k]
                 bl.isHidden = false
-                bl.bounds = CGRect(x: 0, y: 0, width: S * 0.26, height: S * 0.16)
+                bl.bounds = CGRect(x: 0, y: 0, width: S * 0.26 * bk, height: S * 0.16 * bk)
                 bl.position = CGPoint(x: x0 + cos(a) * sd * S * 0.23, y: y0 + sin(a) * sd * S * 0.23 + S * 0.11)
                 bl.colors = [pink0, pink1, pink2]; bl.locations = [0, 0.55, 1]
+                let more = blush2Layers[k]
+                more.isHidden = !(bk > 1)
+                more.bounds = bl.bounds; more.position = bl.position; more.colors = bl.colors; more.locations = bl.locations
+                more.opacity = Float(min(1, max(0, (bk - 1) * 1.6)))
             }
-        } else { for l in blushLayers { l.isHidden = true } }
+        } else { for l in blushLayers + blush2Layers { l.isHidden = true } }
     }
 
     /// v2.61 A1 網格聯集的皮 (web skinU): this frame's triangles and keep-alive lines in screen points. nil = the outline path, as up to v2.60
@@ -1294,7 +1306,8 @@ final class SlimeView: UIView {
         func q40(_ v: Double) -> Int { Int((v * 40).rounded()) }
         let tkImp: Int = rig.showsImpression ? q40(rig.impShownTrust) * 100 + q40(rig.impShownWary) : -1
         let tkMood: Int = moodOn ? (q40(rig.mcC) + q40(rig.mcS) * 41 + q40(rig.mcW) * 1681 + q40(rig.mcZ) * 68921 + 1) * 10000 : 0
-        let tk: Int = tkImp + tkMood + (kind.fx.fog != nil ? q40(rig.fogCloud) * 1_000_000_000_000 : 0)   // v2.57 汽水's fog
+        let tkFam: Int = Int(((rig.care?.tintK ?? 0) * 250).rounded()) * 100_000_000_000_000   // 養成：熟度的顏色
+        let tk: Int = tkImp + tkMood + (kind.fx.fog != nil ? q40(rig.fogCloud) * 1_000_000_000_000 : 0) + tkFam   // v2.57 汽水's fog
         if tk != tintKey && !labGrey {
             tintKey = tk
             let tr = rig.showsImpression ? rig.impShownTrust : 0, w = rig.showsImpression ? rig.impShownWary : 0
@@ -1302,10 +1315,12 @@ final class SlimeView: UIView {
             shadeLayer.fillColor = sh; baseLayer.fillColor = ba; twinBaseLayer.fillColor = ba
         }
         // v2.23 eyes (多米 11-02: try a face, eyes only): bean eyes looking where it looks; ∩ happy, ∪ asleep, > < squeezed, a line when shut
-        let ef = CGMutablePath(), el = CGMutablePath(), eli = CGMutablePath()
+        let ef = CGMutablePath(), el = CGMutablePath(), eli = CGMutablePath(), eli2 = CGMutablePath()
         if let e = rig.eyeView {
             let js: Double = jellyOn ? 0.68 : 1   // the jelly skin draws the eyes smaller, as on the web
-            let S = e.size * z, ew = S * 0.082 * js * sqrt(e.spread), eh = S * 0.118 * js, ox = e.lookX * S, oy = e.lookY * S
+            let ek: Double = rig.care?.eyeK ?? 1, hiK: Double = rig.care?.hiK ?? 1, hi2: Double = rig.care?.hi2 ?? 0   // 養成：熟度（1、1、0 時照舊）
+            eyeLight2Layer.opacity = Float(hi2)
+            let S = e.size * z, ew = S * 0.082 * js * sqrt(e.spread) * ek, eh = S * 0.118 * js * ek, ox = e.lookX * S, oy = e.lookY * S
             eyeLineLayer.lineWidth = max(2.5, S * 0.034)
             // addArc draws a line from the current point, so each arc needs its own move, or the two eyes get joined by a line (web: beginPath per eye)
             let eyeArc: (Double, Double, Double, Double, Double) -> Void = { ax, ay, ar, a0, a1 in
@@ -1340,7 +1355,10 @@ final class SlimeView: UIView {
                         el.move(to: CGPoint(x: x - w * 1.35, y: lid)); el.addLine(to: CGPoint(x: x + w * 1.35, y: lid))
                     } else {
                         ef.addEllipse(in: CGRect(x: x - w, y: y - h, width: 2 * w, height: 2 * h))
-                        if h > w * 0.7 { let lr = w * 0.34; eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y - h * 0.4 - lr, width: 2 * lr, height: 2 * lr)) }
+                        if h > w * 0.7 {
+                            let lr = w * 0.34 * hiK; eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y - h * 0.4 - lr, width: 2 * lr, height: 2 * lr))
+                            if hi2 > 0 { let r2 = w * 0.21; eli2.addEllipse(in: CGRect(x: x + w * 0.34 - r2, y: y + h * 0.4 - r2, width: 2 * r2, height: 2 * r2)) }
+                        }
                     }
                 }
             }
@@ -1351,7 +1369,7 @@ final class SlimeView: UIView {
                 ef.addEllipse(in: CGRect(x: mx - rx, y: my - ry, width: 2 * rx, height: 2 * ry))
             }
         }
-        eyeFillLayer.path = ef; eyeLineLayer.path = el; eyeLightLayer.path = eli
+        eyeFillLayer.path = ef; eyeLineLayer.path = el; eyeLightLayer.path = eli; eyeLight2Layer.path = eli2
         drawTwin(z: z)   // v2.62
 
         CATransaction.commit()

@@ -8,6 +8,7 @@ final class CareArt {
     private let icon = CALayer(), iconDisc = CAShapeLayer(), iconBowl = CAShapeLayer()
     private let contact = CAShapeLayer()
     private let berry = CALayer()
+    private let hearts = [CAShapeLayer(), CAShapeLayer(), CAShapeLayer()]   // 熟度第四段撒嬌
     private var builtR = -1.0
 
     private static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor { UIColor(hex: hex, alpha: a).cgColor }
@@ -34,6 +35,10 @@ final class CareArt {
         berry.contents = Self.berryImage()
         berry.bounds = CGRect(x: 0, y: 0, width: CareLayer.rad * 3, height: CareLayer.rad * 3)
         for l in [plateShadow, plate, plateInner, icon, contact, berry] as [CALayer] { layer.addSublayer(l) }
+        for h in hearts {
+            h.fillColor = Self.rgb(0xFF6F91); h.strokeColor = Self.rgb(0xFFFFFF); h.lineWidth = 2; h.lineJoin = .round; h.isHidden = true
+            layer.addSublayer(h)
+        }
     }
 
     /// 草莓畫一次，半徑 CareLayer.rad，四周留半個半徑給葉子
@@ -84,6 +89,27 @@ final class CareArt {
         berry.opacity = Float(alpha)
     }
 
+    /// 頭上三顆小愛心（網頁 famDraw），2.2 秒
+    private func drawHearts(_ rig: SlimeRig, _ care: CareLayer) {
+        let u = rig.careNow - care.heartT
+        var top = 1e9
+        for p in rig.boundaryPoints() { top = min(top, p.y) }
+        let R = rig.R, x = rig.careCentre?.x
+        let spec: [(d: Double, dx: Double, r: Double)] = [(0, -0.24, 11), (0.3, 0.3, 8), (0.65, 0.04, 9.5)]
+        for (h, s) in zip(hearts, spec) {
+            let q = (u - s.d) / 1.5
+            guard u >= 0, u < 2.2, q > 0, q < 1, let x else { h.isHidden = true; continue }
+            let hx: Double = x + s.dx * R + sin(q * 6) * 4, hy: Double = top - 12 - q * R * 0.6, r: Double = s.r * min(1, q * 5)
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: hx, y: hy + r))
+            path.addCurve(to: CGPoint(x: hx, y: hy - r * 0.4), control1: CGPoint(x: hx - r * 1.6, y: hy - r * 0.1), control2: CGPoint(x: hx - r * 0.9, y: hy - r * 1.25))
+            path.addCurve(to: CGPoint(x: hx, y: hy + r), control1: CGPoint(x: hx + r * 0.9, y: hy - r * 1.25), control2: CGPoint(x: hx + r * 1.6, y: hy - r * 0.1))
+            h.isHidden = false
+            h.path = path
+            h.opacity = Float(min(1, (1 - q) * 2.5))
+        }
+    }
+
     func update(_ rig: SlimeRig) {
         guard let care = rig.care, care.isLive(rig), let g = rig.sillG else { layer.isHidden = true; return }
         layer.isHidden = false
@@ -107,6 +133,7 @@ final class CareArt {
         iconDisc.fillColor = on ? Self.rgb(0xE2764F) : UIColor(white: 1, alpha: 0.6).cgColor
         iconDisc.strokeColor = on ? Self.rgb(0xB9552F) : Self.rgb(0xB9A58D)
         iconBowl.fillColor = on ? Self.rgb(0xFFFFFF) : Self.rgb(0xB9A58D)
+        drawHearts(rig, care)
         // 食物
         let it = care.food, u = care.now - it.t0
         contact.isHidden = true

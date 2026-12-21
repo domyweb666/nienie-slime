@@ -29,6 +29,9 @@ final class CareLayer {
     private(set) var sk = 0.0         // 睏的樣子 0 到 1（0 時眼睛照舊）
     private(set) var yawn = 0.0       // 呵欠開多大 0 到 1
     private(set) var abed = false     // 哄睡的那一覺
+    /// 熟度四段的畫面值（網頁 CAREFX.tintK、eyeK、hiK、hi2、blushK、stare、smileT）。養成關著、沒有窗台時是 0、1、1、0、1、0、-9，跟沒有這一層一樣
+    private(set) var tintK = 0.0, eyeK = 1.0, hiK = 1.0, hi2 = 0.0, blushK = 1.0, stare = 0.0, smileT = -9.0
+    private(set) var heartT = -9.0    // 撒嬌冒愛心那一刻
     private(set) var look: (x: Double, y: Double)?
     private(set) var icon = false
     private(set) var food = Food()
@@ -162,6 +165,7 @@ final class CareLayer {
         if isLive(rig) { dirtPick(rig) }
         washStep(rig, dt: dt)
         lullStep(rig, dt: dt)
+        famStep(rig, dt: dt)
     }
 
     private func foodStep(_ rig: SlimeRig, dt: Double) {
@@ -435,5 +439,50 @@ final class CareLayer {
         }
         let u = t - yawnAt
         yawn = u >= 0 && u < Self.yawnT ? sin(.pi * u / Self.yawnT) : 0
+    }
+
+    // MARK: - 熟度四段（網頁 FAMK、FAM、famStep）。只讀 rig.impTrust，不改熟怎麼漲、怎麼存
+
+    /// 分界 25%、50%、75%；面板按鈕跳到各段中間；換段 1.5 秒滑過去；第四段沒事第 7 秒撒嬌、之後每 14 秒
+    private static let famAt = [0.25, 0.5, 0.75]
+    static let famMid = [0.125, 0.375, 0.625, 0.875]
+    static let famColor = (r: 255.0, g: 178.0, b: 205.0)
+    private static let famEase = 1.5, famTint = 0.16, famEye = 0.07, famHi = 0.14, famBlush = 0.2, famStare = 0.8, famFirst = 7.0, famEvery = 14.0
+
+    private var famLv = 0.0, famFrom = 0.0, famTo = 0.0, famT0 = 0.0, famBoot = true, famIdle = 0.0, famFired = 0
+
+    static func famStage(_ trust: Double) -> Int { famAt.filter { trust >= $0 }.count }
+
+    private func famApply() {
+        let v = famLv, a = max(0, v - 1)
+        tintK = Self.famTint * v; eyeK = 1 + Self.famEye * v; hiK = 1 + Self.famHi * v; hi2 = min(1, a)
+        blushK = 1 + Self.famBlush * v; stare = Self.famStare * v
+    }
+
+    private func famOff() {
+        if famLv != 0 { famLv = 0; famFrom = 0; famTo = 0; famApply() }
+        famIdle = 0; heartT = -9; smileT = -9
+    }
+
+    private func famStep(_ rig: SlimeRig, dt: Double) {
+        guard isLive(rig) else { famOff(); return }
+        let t = rig.careNow, n = Self.famStage(rig.impTrust), target = Double(n)
+        if famT0 > t + 0.01 { famT0 = t - Self.famEase }
+        if heartT > t { heartT = -9; smileT = -9 }   // 時鐘被倒回去（換隻、重建）
+        if famBoot { famBoot = false; famLv = target; famFrom = target; famTo = target }
+        else if target != famTo { famFrom = famLv; famTo = target; famT0 = t }
+        if famLv != famTo {
+            let e = min(1, max(0, (t - famT0) / Self.famEase))
+            famLv = e >= 1 ? famTo : famFrom + (famTo - famFrom) * e * e * (3 - 2 * e)
+        }
+        famApply()
+        if n != 3 || !rig.fingers.isEmpty { famIdle = 0; return }   // 手指一碰就重算；牠在睡、在走、在忙別的只是暫停
+        if !(rig.careIdle && hk == 0 && food.st == .tray) { return }
+        famIdle += dt
+        if famIdle >= (famFired > 0 ? Self.famEvery : Self.famFirst) {
+            famIdle = 0; famFired += 1
+            heartT = t; smileT = t + 1.6
+            rig.careCuddle()
+        }
     }
 }
