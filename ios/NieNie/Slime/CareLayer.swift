@@ -88,6 +88,12 @@ final class CareLayer {
         save()
     }
 
+    /// 給通知排程看的：牠現在的狀態。養成關著、沒有窗台是 nil
+    func notifyState(_ rig: SlimeRig) -> Care.State? {
+        guard isLive(rig), read() != nil else { return nil }
+        return st
+    }
+
     // MARK: - 食物
 
     func isLive(_ rig: SlimeRig) -> Bool { on && rig.sillOn && rig.sillG != nil && !grey }
