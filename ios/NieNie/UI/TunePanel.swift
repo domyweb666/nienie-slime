@@ -186,9 +186,19 @@ struct TunePanel: View {
                 Spacer()
                 Text(controller.carePanel.text).font(.rounded(14))
             }
+            if !controller.carePanel.more.isEmpty {
+                HStack {
+                    Spacer()
+                    Text(controller.carePanel.more).font(.rounded(14))
+                }
+            }
             HStack(spacing: 6) {
                 chip("快轉 8 小時", enabled: controller.carePanel.on) { controller.careSkip() }
+                chip("快轉 1 天", enabled: controller.carePanel.on) { controller.careSkipDay() }
                 chip("回到吃飽", enabled: controller.carePanel.on) { controller.careRefill() }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 6) {
                 chip(controller.carePanel.on ? "養成：開" : "養成：關", on: controller.carePanel.on) { controller.careToggle() }
                 Spacer(minLength: 0)
             }

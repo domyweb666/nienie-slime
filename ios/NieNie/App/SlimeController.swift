@@ -198,11 +198,12 @@ final class SlimeController: ObservableObject {
 
     private let care = CareLayer()
     let notify = CareNotify()
-    struct CarePanel: Equatable { var text = ""; var on = true; var note = "" }
+    struct CarePanel: Equatable { var text = ""; var more = ""; var on = true; var note = "" }
     @Published private(set) var carePanel = CarePanel()
     private var careClock = 0.0
 
     func careSkip() { care.skip(hours: 8); careRefresh() }
+    func careSkipDay() { care.skip(hours: 24); careRefresh() }
     func careRefill() { care.refill(); careRefresh() }
     func careToggle() { care.setOn(!care.on); careRefresh() }
 
@@ -211,6 +212,7 @@ final class SlimeController: ObservableObject {
         var p = CarePanel()
         if let r = care.read() {
             p.text = "肚子 \(r.fullPct)%" + (r.label.isEmpty ? "" : "　" + r.label)
+            p.more = "髒 \(r.dirtPct)%　睏 \(r.tiredPct)%" + (r.asleep ? "　睡覺中" : (r.sleepy ? "　想睡" : ""))
         } else {
             p.text = "養成關閉"
         }

@@ -51,6 +51,7 @@ final class SlimeView: UIView {
     var labLayersOff: Set<String> = [] { didSet { tintKey = .min } }
     private let circleLayer = CAShapeLayer()
     private let careArt = CareArt()   // 養成：盤子、餓圖示、草莓
+    private let careDirt = CareDirtArt()   // 養成：身上的髒斑
     private let gooFlatLayer = CAShapeLayer()   // the strand and the small blob for the flat skin (the jelly skin takes them into its mask)
     private var thinK = 0.0                     // C1 細絲: the rounding's shrink, eased
     private var frameDt = 1.0 / 60              // this frame's length, for that easing
@@ -182,6 +183,7 @@ final class SlimeView: UIView {
         bubbleRing.fillColor = UIColor(white: 1, alpha: 0.10).cgColor; bubbleRing.strokeColor = UIColor(white: 1, alpha: 0.62).cgColor
         bubbleDot.fillColor = UIColor(white: 1, alpha: 0.9).cgColor; bubbleDot.strokeColor = nil
         for l in [bubbleRing, bubbleDot] { l.zPosition = -0.4; l.isHidden = true; layer.addSublayer(l) }
+        litGroup.addSublayer(careDirt.layer)   // 養成：髒斑在招牌下面（網頁 drawFx 一開頭就畫）
         litGroup.addSublayer(fxGroup); fxGroup.isHidden = true   // v2.57, under the blush
         rubTrailLayer.isHidden = true; rubTrailLayer.contentsGravity = .resize; litGroup.addSublayer(rubTrailLayer)   // v2.64 B9：在招牌上面、腮紅和眼睛下面（網頁 inBody：drawFx 之後、drawBlush 之前）
         for l in fxStainLayers + fxCoreLayers { l.type = .radial; l.startPoint = CGPoint(x: 0.5, y: 0.5); l.endPoint = CGPoint(x: 1, y: 1); l.isHidden = true; fxGroup.addSublayer(l) }
@@ -1163,6 +1165,7 @@ final class SlimeView: UIView {
         careArt.update(rig)   // 養成
         drawGlitter()   // v2.31 搖晃沉澱
         drawJelly(body: bodyPath(P), outline: P, z: z)   // v2.28 果凍皮
+        careDirt.update(rig, body: bodyPath(P), z: z)   // 養成
 
         var minX = 1e9, maxX = -1e9, maxY = -1e9
         for p in P { minX = min(minX, p.x); maxX = max(maxX, p.x); maxY = max(maxY, p.y) }
@@ -1309,6 +1312,7 @@ final class SlimeView: UIView {
                 el.move(to: CGPoint(x: ax + ar * cos(a0), y: ay + ar * sin(a0)))
                 el.addArc(center: CGPoint(x: ax, y: ay), radius: ar, startAngle: a0, endAngle: a1, clockwise: false)
             }
+            let sk: Double = rig.care?.sk ?? 0, yawn: Double = rig.care?.yawn ?? 0   // 養成：睏、呵欠（0 時照舊）
             for (wx, wy, sd) in [(e.lx, e.ly, -1.0), (e.rx, e.ry, 1.0)] {
                 let c = rig.toScreen(wx, wy), x = c.x + ox, y = c.y + oy
                 switch e.mode {
@@ -1325,11 +1329,26 @@ final class SlimeView: UIView {
                     let h = eh * e.open * e.wide * e.blink, w = ew * e.wide
                     if h < w * 0.35 {
                         el.move(to: CGPoint(x: x - w, y: y)); el.addLine(to: CGPoint(x: x + w, y: y))
+                    } else if sk > 0.05 {   // 養成：眼皮半閉，上面蓋掉、壓一條眼皮線
+                        let q: Double = min(1, sk * 2), lid: Double = y - h * (1 - 1.05 * q)
+                        let a0: Double = asin(max(-1, min(1, (lid - y) / h)))
+                        let unit = CGAffineTransform(a: w, b: 0, c: 0, d: h, tx: x, ty: y)
+                        ef.move(to: CGPoint(x: x + w * cos(a0), y: y + h * sin(a0)))
+                        ef.addArc(center: .zero, radius: 1, startAngle: a0, endAngle: .pi - a0, clockwise: false, transform: unit)
+                        ef.closeSubpath()
+                        if h > w * 0.7 { let lr = w * 0.2; eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y + h * 0.28 - lr, width: 2 * lr, height: 2 * lr)) }
+                        el.move(to: CGPoint(x: x - w * 1.35, y: lid)); el.addLine(to: CGPoint(x: x + w * 1.35, y: lid))
                     } else {
                         ef.addEllipse(in: CGRect(x: x - w, y: y - h, width: 2 * w, height: 2 * h))
                         if h > w * 0.7 { let lr = w * 0.34; eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y - h * 0.4 - lr, width: 2 * lr, height: 2 * lr)) }
                     }
                 }
+            }
+            if yawn > 0.03 {   // 養成：呵欠的嘴
+                let a = rig.toScreen(e.lx, e.ly), b = rig.toScreen(e.rx, e.ry)
+                let mx: Double = (a.x + b.x) / 2 + ox, my: Double = (a.y + b.y) / 2 + oy + eh * 2
+                let rx: Double = S * 0.02 + S * 0.05 * yawn, ry: Double = S * 0.09 * yawn
+                ef.addEllipse(in: CGRect(x: mx - rx, y: my - ry, width: 2 * rx, height: 2 * ry))
             }
         }
         eyeFillLayer.path = ef; eyeLineLayer.path = el; eyeLightLayer.path = eli

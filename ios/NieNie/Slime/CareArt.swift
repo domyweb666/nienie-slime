@@ -127,3 +127,77 @@ final class CareArt {
         }
     }
 }
+
+/// 身上的髒斑（網頁 CAREFX.paint）：整隻蒙一層灰、6 塊斑、洗乾淨那一刻的白光。掛在 litGroup 裡，跟著身體的外框裁切，蓋在果凍皮上面、腮紅和眼睛下面。座標是畫面點
+final class CareDirtArt {
+    let layer = CALayer()
+    private let flash = CAGradientLayer(), dull = CAShapeLayer()
+    private let blobs: [[CAGradientLayer]] = (0..<Care.spots).map { _ in [CAGradientLayer(), CAGradientLayer(), CAGradientLayer()] }
+    private let dots: [CAShapeLayer] = (0..<Care.spots).map { _ in CAShapeLayer() }
+
+    private static func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: Double) -> CGColor {
+        UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: CGFloat(a)).cgColor
+    }
+
+    init() {
+        layer.isHidden = true
+        for l in [flash] + blobs.flatMap({ $0 }) {
+            l.type = .radial; l.startPoint = CGPoint(x: 0.5, y: 0.5); l.endPoint = CGPoint(x: 1, y: 1); l.locations = [0, 0.55, 1]
+        }
+        layer.addSublayer(flash)
+        layer.addSublayer(dull)
+        for k in 0..<Care.spots {
+            for l in blobs[k] { layer.addSublayer(l) }
+            layer.addSublayer(dots[k])
+        }
+    }
+
+    private func soft(_ l: CAGradientLayer, _ x: Double, _ y: Double, _ r: Double, _ c: (CGFloat, CGFloat, CGFloat), _ a: Double) {
+        l.isHidden = false
+        l.bounds = CGRect(x: 0, y: 0, width: 2 * r, height: 2 * r)
+        l.position = CGPoint(x: x, y: y)
+        l.colors = [Self.color(c.0, c.1, c.2, a), Self.color(c.0, c.1, c.2, a * 0.5), Self.color(c.0, c.1, c.2, 0)]
+    }
+
+    func update(_ rig: SlimeRig, body: CGPath, z: Double) {
+        guard let care = rig.care, care.isLive(rig), care.dirtPts.count == care.dirt.count, let c = rig.careCentre else { layer.isHidden = true; return }
+        let d = care.dirt, u = rig.careNow - care.cleanT
+        let shine: Double = u >= 0 && u < CareLayer.flashT ? sin(.pi * u / CareLayer.flashT) : 0
+        if shine == 0 && !d.contains(where: { $0 >= 0.05 }) { layer.isHidden = true; return }
+        layer.isHidden = false
+        let R = rig.R
+        if shine > 0 {
+            let p = rig.toScreen(c.x - R * 0.15, c.y - R * 0.2)
+            soft(flash, p.x, p.y, R * 1.5 * z, (255, 255, 255), 0.6 * shine)
+        } else { flash.isHidden = true }
+        // 整隻蒙一層灰灰的：越髒越暗，洗掉就亮回來
+        var sum = 0.0
+        for v in d { sum += v }
+        dull.path = body
+        dull.fillColor = Self.color(104, 92, 78, 0.16 * sum / Double(d.count))
+        for k in 0..<Care.spots {
+            let v = d[k], p = care.dirtPts[k]
+            guard v >= 0.05, p.allSatisfy({ $0 < rig.N }) else {
+                for l in blobs[k] { l.isHidden = true }
+                dots[k].isHidden = true
+                continue
+            }
+            let at = p.map { i -> (x: Double, y: Double) in let q = rig.careParticle(i); return rig.toScreen(q.x, q.y) }
+            let r: Double = R * CareLayer.spotR * (0.8 + 0.2 * v) * z
+            soft(blobs[k][0], at[0].x, at[0].y, r, (118, 88, 56), 0.85 * v)
+            soft(blobs[k][1], at[1].x, at[1].y, r * 0.66, (118, 88, 56), 0.7 * v)
+            soft(blobs[k][2], at[2].x, at[2].y, r * 0.5, (118, 88, 56), 0.7 * v)
+            let path = CGMutablePath()
+            let spec: [(i: Int, j: Int, q: Double, w: Double)] = [(0, 1, 0.45, 0.2), (0, 2, 0.7, 0.14), (1, 2, 0.3, 0.17), (0, 1, 1.25, 0.11)]
+            for s in spec {
+                let x: Double = at[s.i].x + (at[s.j].x - at[s.i].x) * s.q
+                let y: Double = at[s.i].y + (at[s.j].y - at[s.i].y) * s.q
+                let rr: Double = r * s.w
+                path.addEllipse(in: CGRect(x: x - rr, y: y - rr, width: 2 * rr, height: 2 * rr))
+            }
+            dots[k].isHidden = false
+            dots[k].path = path
+            dots[k].fillColor = Self.color(88, 62, 38, 0.55 * v)
+        }
+    }
+}
