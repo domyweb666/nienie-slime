@@ -132,7 +132,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
   <div class="tune-head"><b>調整面板</b><span>長按「捏捏」開關</span></div>
   <div id="care-box" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><b>養成</b><output id="care-read" style="font-weight:700"></output></div>
     <output id="care-read2" style="display:block;font-weight:700;text-align:right;margin:-4px 0 8px"></output>
-    <div class="tune-actions"><button id="care-skip">快轉 8 小時</button><button id="care-day">快轉 1 天</button><button id="care-3day">快轉 3 天</button><button id="care-full">回到吃飽</button><button id="care-on" aria-pressed="true">養成：開</button></div><small id="care-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
+    <div class="tune-actions" style="flex-wrap:wrap"><button id="care-skip" style="flex-basis:28%">快轉 8 小時</button><button id="care-day" style="flex-basis:28%">快轉 1 天</button><button id="care-3day" style="flex-basis:28%">快轉 3 天</button><button id="care-full" style="flex-basis:28%">回到吃飽</button><button id="care-on" style="flex-basis:28%" aria-pressed="true">養成：開</button></div><small id="care-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
   <div id="fam-box" style="margin:0 0 14px"><div style="margin-bottom:8px"><b>熟度</b></div><div class="tune-actions" style="flex-wrap:nowrap"><button data-fam="0">一</button><button data-fam="1">二</button><button data-fam="2">三</button><button data-fam="3">四</button><button id="fam-back">還原</button></div><small id="fam-note" style="display:block;margin-top:6px;opacity:.75"></small></div>
   <div id="sliders"></div>
   <div class="tune-actions" id="cands"><button data-c="6">候選 6 黏滯 0.03</button><button data-c="19">候選 19 凍住</button><button data-c="2">候選 2 特別回彈</button><button data-c="41">41 對照：關橫檔</button><button data-c="21">21 回家慢</button><button data-c="22">22 放手餘韻</button><button data-c="23">23 呼吸</button><button data-c="25">25 滑脫</button><button data-c="26">26 黏連</button><button data-c="27">27 局部鼓</button><button data-c="33">33 家 0.46</button><button data-c="34">34 描邊粗細</button><button data-c="27v">v2.7 對照（舊外形）</button><button data-c="212">v2.12 對照（鏡頭最遠 0.45）</button><button data-c="219">v2.19 對照（不跟手、凹痕慢、沒有印象）</button><button data-c="220">v2.20 對照（整團只跟三成五）</button><button data-c="221">v2.21 對照（不出聲）</button><button data-c="222">v2.22 對照（沒眼睛、不睡、不回節奏、跳過來）</button><button data-c="223">v2.23 對照（身體小、反應小、揉沒反應）</button><button data-c="226">v2.26 對照（有眼睛、沒觸手、不變色）</button><button data-c="225">v2.25 對照（一碰就抓、凹痕小）</button><button data-c="224">v2.24 對照（放手一閃就回去）</button></div>
@@ -645,7 +645,7 @@ let tLife=0,releaseCount=0,nextSpecial=0,specialUntil=-1;   // 候選 19 的活�
 const WANDER={dx:0,dy:0,sx:0,sy:0,p:0,T:1,vx:0,vy:0,next:3,moving:false};
 // 養成版 A3 到 A5：養成那一層（檔尾的 RAISE、FOOD）只透過這個物件碰前面的程式。hk 餓的樣子 0 到 1（0 時下面每個接點都乘 1，跟 v2.68 逐點相同）；bulgeT 吞下去鼓一下；
 // look 眼睛要看的地方 [x,y]；down、release、step、draw 由養成那一層掛上來，養成關著時全部不作用
-const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null,shakeT:-9,sk:0,yawn:0,abed:false,woke:null};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑；B3：shakeT 洗乾淨那一刻抖一下；B4：sk 睏的樣子 0 到 1、yawn 呵欠開多大 0 到 1、abed 哄睡的那一覺、woke 牠醒了就叫一聲（全是 0／false 時跟以前一樣）
+const CAREFX={hk:0,bulgeT:-9,look:null,icon:false,down:null,release:null,step:null,draw:null,paint:null,shakeT:-9,sk:0,yawn:0,abed:false,woke:null,sick:0};   // B2：paint(外框) 在果凍皮上面、眼睛底下畫髒斑；B3：shakeT 洗乾淨那一刻抖一下；B4：sk 睏的樣子 0 到 1、yawn 呵欠開多大 0 到 1、abed 哄睡的那一覺、woke 牠醒了就叫一聲（全是 0／false 時跟以前一樣）
 const PINCH={a:-1,b:-1,d0:1,next:.6};   // 第 24 條 兩指捏：起始距離與下一個 squish 門檻
 const BR={phase:0,tlPrev:0,amp:1,wave:0,deepAt:-99,grabStart:-1,jw:0,lift:0};   // jw：水母收縮量 0..1；lift：收縮推上去的高度（點）
 // 偽足（2026-11-01 多米：觸手會收回去，又從上面長出來；形變自由度很大、沒有固定形狀）：
@@ -858,7 +858,7 @@ const JIG={t0:-9,A:0,h:0,f:4.5,tau:.15,src:''},JIGM={clay:{f:3.6,tau:.13},mochi:
 function jigRnd(){JIGS.s=(Math.imul(JIGS.s,1664525)+1013904223)>>>0;return JIGS.s/4294967296}
 function jigReset(){JIG.t0=-9;JIG.A=0;JIG.h=0;JIG.src='';JIGS.s=20261216}
 function jigRem(){const u=t-JIG.t0;return u<0||u>6*JIG.tau?0:JIG.A*Math.exp(-u/JIG.tau)}
-function jigKick(A,h,src,mul){if(!(mat.jig>=.5))return false;const q=JIGM[curMat]||JIGM.mochi;let a=A*(.85+.3*jigRnd())*(mul==null?1:mul);
+function jigKick(A,h,src,mul){if(!(mat.jig>=.5))return false;const q=JIGM[curMat]||JIGM.mochi;let a=A*(.85+.3*jigRnd())*(mul==null?1:mul)*(1-.6*(CAREFX.sick||0));
   if(SLP.on)a*=1.3;if(REDUCED)a*=.5;if(a<=0)return false;if(jigRem()*.8>a)return false;
   JIG.t0=t;JIG.A=a;JIG.h=h;JIG.src=src;JIG.f=q.f*(SLP.on?.8:1);JIG.tau=q.tau*(SLP.on?1.2:1);hapEv('jig',.25+.45*Math.min(1,a/.2));return true}
 function jigD(k,u){const cu=Math.cos(u),su=Math.sin(u),a=k-1,b=1/k-1;return[1+a*cu*cu+b*su*su,(a-b)*cu*su,1+a*su*su+b*cu*cu]}   // 沿 u 角度那條線乘 k、垂直那條乘 1/k 的對稱矩陣（行列式 1），回傳 [d00,d01,d11]
@@ -919,7 +919,7 @@ function tchRnd(){TCH.s=(Math.imul(TCH.s,1664525)+1013904223)>>>0;return TCH.s/4
 function tchReset(){Object.assign(TCH,{n:0,last:-9,N:7,bag:[],lastK:'',chains:0,puff:0,puffE:0,q:[],cool:-9,soft:-9,rel:-9,rn:0,dn:0,lean:-9,wig:null,k:''})}
 function poseReset(){POSE.list.length=0;SWAY.th=0;SWAY.ox=0}
 const POSE={list:[]},SWAY={th:0,ox:0};
-function posePulse(sx,sy,atk,hold,rel,wob){POSE.list.push({t0:t,sx,sy,atk,hold,rel,wob:wob?1:0})}
+function posePulse(sx,sy,atk,hold,rel,wob){if(CAREFX.sick>0){const k=1-.6*CAREFX.sick;sx=1+(sx-1)*k;sy=1+(sy-1)*k}POSE.list.push({t0:t,sx,sy,atk,hold,rel,wob:wob?1:0})}
 function poseEval(){let ax=1,ay=1;const L=POSE.list;if(!L.length)return null;
   for(let i=L.length-1;i>=0;i--){const q=L[i],u=t-q.t0,u1=q.atk+q.hold,end=u1+q.rel+(q.wob?.7:0);if(u>end||u<-1){L.splice(i,1);continue}
     let e;if(u<0)e=0;else if(u<q.atk){const r=u/q.atk;e=r*r*(3-2*r)}else if(u<u1)e=1;else if(u<u1+q.rel){const r=(u-u1)/q.rel;e=1-r*r*(3-2*r)}else e=0;
@@ -984,7 +984,7 @@ const IMPD={tr:0,w:0};
 function voice(kind,g,at){if(!IV3('e1')||t-(voice.last||-9)<.3)return;voice.last=t;   // 熟的高一點、戒的低一點；0.3 秒內只出一聲
   const gg=g==null?.8:g,rr=(1+.1*IMP.tr-.08*IMP.w)*(.96+.08*Math.random())*(mat.voicePitch||1),tk=mat.rubVary>=.5?vbagIdx(kind):undefined;
   if(at>t&&mat.sndB5>=.5){FLN.say={at,k:kind,g:gg,r:rr,tk};return}   // v2.63 B5：at 是牠縮的那一刻（FLN.at），叫聲等到那一格才放（update 裡縮的前一行）
-  sfxPlay('voice.'+kind,gg,rr,tk)}
+  sfxPlay('voice.'+kind,gg*(1-.55*(CAREFX.sick||0)),rr,tk)}
 // v2.63 B2（sndB2）：抓下去那一聲跟著力道。讀得到壓力（e.pressure：有壓力感應才有，不是 0、也不是沒有感應時的 0.5）就用壓力，不然讀接觸面積（e.width、height 的一半當半徑，18 指尖輕點、42 指腹壓扁），都讀不到照舊 0.7。手機同一套（UITouch.force、majorRadius）
 const B2K={lo:.35,hi:.95,rLo:18,rHi:42};
 function pressForce(e){const p=e.pressure,w=Math.max(e.width||0,e.height||0)/2;let k=-1;if(p>0&&p!==.5&&e.pointerType!=='mouse')k=p;else if(w>1.5)k=(w-B2K.rLo)/(B2K.rHi-B2K.rLo);return k<0?.7:B2K.lo+(B2K.hi-B2K.lo)*Math.max(0,Math.min(1,k))}   // 身體真的被拉開多少（扣掉跟過去的那份）；D1 關時就是手指拉多遠
@@ -1859,6 +1859,7 @@ function substep(dt,L,Lamp,tl){   // L：管速率類（搖、抖、遊走的門
     {const ms=BRMS(),g=Math.max(0,ms),b=Math.max(0,-ms);POSX*=(1-.02*g)*(1+.04*b);POSY*=(1+.04*g)*(1-.05*b)}}   // v2.42 心情：好的時候挺一點，差的時候扁一點
   if(RUBV.spT>-9){const u=t-RUBV.spT,e=u<0?0:u<.3?u/.3:u<RUBVK.spread?1:Math.max(0,1-(u-RUBVK.spread)/.5);POSX*=1+.05*e;POSY*=1-.06*e}   // v2.63 C6 rubVary：多攤 2 秒（只有 rubVary 1 才會設 spT）
   if(CAREFX.hk>0){POSX*=1+.07*CAREFX.hk;POSY*=1-.12*CAREFX.hk}   // 養成 A3：餓了扁一點（餓到底寬 ×1.07 高 ×0.88）
+  if(CAREFX.sick>0){POSX*=1+.09*CAREFX.sick;POSY*=1-.14*CAREFX.sick}   // 養成 C2：生病趴著（寬 ×1.09 高 ×0.86）
   {const u=t-CAREFX.shakeT;if(u>=0&&u<.7){const e=Math.sin(u*37.7)*(1-u/.7);POSX*=1+.08*e;POSY*=1-.08*e}}   // 養成 B3：洗乾淨抖一下，0.7 秒
   if(CAREFX.yawn>0){POSY*=1+.06*CAREFX.yawn;POSX*=1-.035*CAREFX.yawn}   // 養成 B4：打呵欠身體伸一下
   {const u=t-CAREFX.bulgeT;if(u>=0&&u<.6){const e=Math.sin(Math.PI*u/.6);POSX*=1+.07*e;POSY*=1+.05*e}}   // 養成 A4：吞下去鼓一下，0.6 秒
@@ -2325,7 +2326,7 @@ function rubHappy(fx,fy){if(!(mat.rubVary>=.5)){MOOD.happyT=t;MOOD.wagT=t+.1;hop
   else{if(LV('lifeBreath')&&BRX.sighCyc<0)BRX.sighCyc=Math.floor(BR.phase)+1;if(!SLP.on)sfxPlay('fx.sigh',.45)}}   // 嘆一口氣：下一口呼吸深 1.8 倍、慢 1.6 倍，吐完停 1 秒（跟自己嘆氣同一套）
 // 開心小跳：開場的跳只跳一下、不走遠（mini：碰它照常抓）
 // v2.68 P3：hh 跳多高（R 的倍數，0＝原本的 0.3）、vx 橫向速度（點每秒）、ct 蹲幾秒（0＝0.07）、landA 落地擠扁量（0＝原本的）。回傳有沒有跳
-function hop(hh,vx,ct,landA){if(INTRO.on||(SILL.on&&(SILL.route||SILL.tanV||SILL.air)))return false;let y1=-1e9;for(const i of bnd)y1=Math.max(y1,Y[i]);
+function hop(hh,vx,ct,landA){if(CAREFX.sick>.5||INTRO.on||(SILL.on&&(SILL.route||SILL.tanV||SILL.air)))return false;let y1=-1e9;for(const i of bnd)y1=Math.max(y1,Y[i]);
   Object.assign(INTRO,{on:true,mini:true,ph:'crouch',k:0,n:1,pt:0,sq:0,floor:y1,u:1,s0:1,ox0:0,oy0:0,px:HOMEX,py:y1,hh:hh||0,vx:vx||0,ct:ct||0,landA:landA||0});return true}
 // v2.61 C3（petSlow，多米：慢慢摸被當成抓）：抓和摸的判斷不動，另外數一個「被摸了多少」PET.g，只餵呼嚕（moodStep）和熟（impStep），不動舒服、戒、身體。抓著、摸著都數。
 // 每一趟（同一個方向）看出發點：從中心 c0 內出發、或往外（跟由中心往外的方向差 60 度內）不算，跟 strokeJudge 同一條規則；折返就是新的一趟
@@ -2880,7 +2881,7 @@ function e2Step(dt){if(!IV3('e2')){E2.nuzT0=-1;return}
 // E4：熟（0.5 以上）、10 到 20 秒沒碰、這次打開不到 3 次、上次 40 秒以前：游到畫面靠前的地方（螢幕中間偏下），揮一下偽足、「嗯～嗯」，回去休息。碰它就停
 function e4Step(dt){if(!IV3('e4')){E4.on=false;return false}
   if(!E4.on){if(E4.wait<0)E4.wait=(10+10*Math.random())*(mat.e4Mul||1);
-    if(!(IMP.tr>.5&&E4.count<3+Math.round(2*exLevel())&&(BRon()?BRAIN.want==='greet':t-lastTouch>E4.wait)&&t-E4.lastT>40&&!fingers.size&&LIFE.st==='rest'))return false;
+    if(!(!(CAREFX.sick>0)&&IMP.tr>.5&&E4.count<3+Math.round(2*exLevel())&&(BRon()?BRAIN.want==='greet':t-lastTouch>E4.wait)&&t-E4.lastT>40&&!fingers.size&&LIFE.st==='rest'))return false;
     const v=viewV(),q=toWorld(W/2,v.y+H*.12),dx=q.x-globalC.xc,dy=q.y-globalC.yc,d=Math.hypot(dx,dy);Object.assign(E4,{on:true,ph:'go',t0:t,x:q.x,y:q.y});if(BRon()){BRAIN.want='';BRAIN.s=Math.max(0,BRAIN.s-.6)}
     if(d>R*.6)gaitTo(q.x,q.y,d>R*4);else{E4.ph='wave';E4.t0=t;MOOD.wagT=t;voice('hello',.8)}
     return true}
@@ -2894,11 +2895,12 @@ const MC={c:0,s:0,w:0,z:0},MCOL={c:[255,154,139],s:[240,68,79],w:[141,166,217],z
 function moodColorStep(dt){const q=1-Math.exp(-dt/.4),cl=v=>Math.max(0,Math.min(1,v));if(!(mat.moodColor>0)){MC.c=MC.s=MC.w=MC.z=0;return}
   const happy=t-MOOD.happyT<2?1:0,tk=fingers.size&&tickOn()?.7:0;
   MC.c+=(Math.max(cl((MOOD.c-.1)/.45),happy,tk)-MC.c)*q;let st=0,yk=0;for(const f of fingers.values())if(f.mode==='grab'&&(!roughOn()||f.yank)){st=Math.max(st,SB(f));yk=Math.max(yk,Math.hypot(f.vxS,f.vyS)/R)}{const tg=Math.max(MOOD.strain,ESC.on?1:0,cl((st-.6)/.5),tk?0:cl((yk-5)/3));MC.s+=(tg-MC.s)*(tg>MC.s?1-Math.exp(-dt/.12):q)}   /* 身體會跟著手指走（拉力），很難撐到想逃，紅色看拉伸量和猛扯的速度 */MC.w+=(Math.max(cl(MOOD.scare),cl(IMPD.w/.6))-MC.w)*q;MC.z+=(SLP.k-MC.z)*q}
-function tint(c,shade){if(LAB.off.mood||c[0]!=='#'||c.length<7)return c;const A=mat.moodColor||0,sum=MC.c+MC.s+MC.w+MC.z;if(!IV3('e3')&&!(A>0&&sum>.002)&&!(CAREFX.tintK>0))return c;const n=parseInt(c.slice(1,7),16);let r=n>>16,g=n>>8&255,b=n&255;
+function tint(c,shade){if(LAB.off.mood||c[0]!=='#'||c.length<7)return c;const A=mat.moodColor||0,sum=MC.c+MC.s+MC.w+MC.z;if(!IV3('e3')&&!(A>0&&sum>.002)&&!(CAREFX.tintK>0)&&!(CAREFX.sick>0))return c;const n=parseInt(c.slice(1,7),16);let r=n>>16,g=n>>8&255,b=n&255;
   if(IV3('e3')){const tr=IMPD.tr,w=IMPD.w,pp=FX().purple;if(pp){const k=.62*tr,q=shade?.8:1;r+=(pp[0]*q-r)*k;g+=(pp[1]*q-g)*k;b+=(pp[2]*q-b)*k}   /* v2.52 蝶豆：熟了往紫偏，不走暖色 */else{r=Math.min(255,r+22*tr);g=Math.min(255,g+4*tr);b=Math.max(0,b-18*tr)}r+=(255-r)*.22*w;g+=(255-g)*.22*w;b+=(255-b)*.22*w}
   if(CAREFX.tintK>0){const k=CAREFX.tintK,q=shade?.86:1;r+=(FAMK.col[0]*q-r)*k;g+=(FAMK.col[1]*q-g)*k;b+=(FAMK.col[2]*q-b)*k}   // 養成 D1：熟度階段越高越暖、越亮
   if(A>0&&sum>.002){const nm=Math.max(1,sum),k=A*sum/nm,sh=shade?.82:1,cc=FX().purple||MCOL.c,mx=i=>(MC.c*cc[i]+MC.s*MCOL.s[i]+MC.w*MCOL.w[i]+MC.z*MCOL.z[i])/sum*sh;r+=(mx(0)-r)*k;g+=(mx(1)-g)*k;b+=(mx(2)-b)*k}
   {const fg=FX().fog;if(fg&&SNW.cloud>.001){const k=Math.min(1,SNW.cloud)*.88,q=shade?.9:1;r+=(fg[0]*q-r)*k;g+=(fg[1]*q-g)*k;b+=(fg[2]*q-b)*k}}   // v2.52 汽水：搖了整隻往霧白偏，照搖晃沉澱的濁度，沉澱完清回來
+  if(CAREFX.sick>0){const k=CAREFX.sick,l=r*.3+g*.59+b*.11;r+=((r*.45+l*.55)*.76-r)*k;g+=((g*.45+l*.55)*.76-g)*k;b+=((b*.45+l*.55)*.76-b)*k}   // 養成 C2：生病顏色暗、發灰
   return`rgb(${r|0},${g|0},${b|0})`}
 /* ---------- v2.23 眼睛、B2 睡著、C6 照你的節奏回你、開場游過來、收集多種史萊姆（多米 11-02：黏液不自然；還是沒有互動感；加表情看看，只要眼睛；四個一起做） ---------- */
 // 眼睛：兩顆豆豆眼，各綁在參考形狀 (∓0.27R, −0.05R) 附近 4 顆粒子的平均上，身體拉長、被捏，眼睛跟著走；兩眼距離被拉開時眼睛跟著寬一點。
@@ -3003,10 +3005,11 @@ function drawEyes(col){if(!(mat.eyes>=.5)||!EYE.L.length)return;
     if(EYE.mode==='squeeze'){const a=-sd;ctx.beginPath();ctx.moveTo(x+a*ew*.9,y-eh*.55);ctx.lineTo(x-a*ew*.8,y);ctx.lineTo(x+a*ew*.9,y+eh*.55);ctx.stroke();continue}
     const h=eh*EYE.openD*EYE.wideD*EYE.blink,w=ew*EYE.wideD;
     if(h<w*.35){ctx.beginPath();ctx.moveTo(x-w,y);ctx.lineTo(x+w,y);ctx.stroke();continue}
-    if(CAREFX.sk>.05){const q=Math.min(1,CAREFX.sk*2),lid=y-h*(1-1.05*q);ctx.save();ctx.beginPath();ctx.rect(x-w*2,lid,w*4,h*2);ctx.clip();ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();   // 養成 B4：眼皮半閉，上面蓋掉、壓一條眼皮線
-      if(h>w*.7){ctx.fillStyle='#FFFFFF';ctx.beginPath();ctx.arc(x-w*.32,y+h*.28,w*.2,0,Math.PI*2);ctx.fill()}ctx.restore();ctx.beginPath();ctx.moveTo(x-w*1.35,lid);ctx.lineTo(x+w*1.35,lid);ctx.stroke();continue}
+    const sick=CAREFX.sick||0,lidK=Math.max(CAREFX.sk,.34*sick);   // 養成 C2：生病眼皮垂一點、亮點沒了（眼睛沒神）
+    if(lidK>.05){const q=Math.min(1,lidK*2),lid=y-h*(1-1.05*q);ctx.save();ctx.beginPath();ctx.rect(x-w*2,lid,w*4,h*2);ctx.clip();ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();   // 養成 B4：眼皮半閉，上面蓋掉、壓一條眼皮線
+      if(h>w*.7){ctx.fillStyle='#FFFFFF';ctx.beginPath();ctx.arc(x-w*.32,y+h*.28,w*.2*(1-sick),0,Math.PI*2);ctx.fill()}ctx.restore();ctx.beginPath();ctx.moveTo(x-w*1.35,lid);ctx.lineTo(x+w*1.35,lid);ctx.stroke();continue}
     ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();
-    if(h>w*.7){ctx.fillStyle='#FFFFFF';ctx.beginPath();ctx.arc(x-w*.32,y-h*.4,w*.34*(CAREFX.hiK||1),0,Math.PI*2);ctx.fill();if(CAREFX.hi2>0){ctx.globalAlpha=CAREFX.hi2;ctx.beginPath();ctx.arc(x+w*.34,y+h*.4,w*.21,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}}}
+    if(h>w*.7){ctx.fillStyle='#FFFFFF';ctx.beginPath();ctx.arc(x-w*.32,y-h*.4,w*.34*(CAREFX.hiK||1)*(1-sick),0,Math.PI*2);ctx.fill();if(CAREFX.hi2>0){ctx.globalAlpha=CAREFX.hi2*(1-sick);ctx.beginPath();ctx.arc(x+w*.34,y+h*.4,w*.21,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}}}
   if(CAREFX.yawn>.03){ctx.fillStyle=ink;ctx.beginPath();ctx.ellipse((lx+rx)/2,(ly+ry)/2+eh*2,S*.02+S*.05*CAREFX.yawn,S*.09*CAREFX.yawn,0,0,Math.PI*2);ctx.fill()}}   // 養成 B4：呵欠的嘴
 // v2.61 C4（greetLook，多米：打開、切回來都先看你）：打開、換隻等落地（窗台），切回來等 0.35 秒，轉過來看你、眨一下，看完再做別的。跟離開多久無關。睡著就慢慢醒（不出聲）。碰牠就不看了。不出聲、不動身體，只有眼睛
 const GREET={st:'',open:false,at:-9,t0:-9,until:-9,blurT:-9,air:false},GREETK={land:.15,back:.35,look:1.4,blink:.25,max:8};
@@ -3209,7 +3212,7 @@ function impStep(dt){if(!(mat.imp>=.5))return;const tr0=IMP.tr;
   IMP.tr=Math.max(0,Math.min(1,IMP.tr));IMP.w=Math.max(0,Math.min(1,IMP.w));
   {const k=1-Math.exp(-dt/1);IMPD.tr+=(IMP.tr-IMPD.tr)*k;IMPD.w+=(IMP.w-IMPD.w)*k}}
 // 往某一點走（C1 游過去、退開，C4 挪過去）：跟 goStart 同一套走法（一縮一衝；關掉就照 v2.18 滑過去）
-function gaitTo(x,y,dash){if(SILL.on){const S=SILL;if(S.route||S.air||S.hop||S.tanV)return;x=sillClampX(x);y=HOMEY;if(S.inBowl){if(Math.abs(x-globalC.xc)>R*.5)routeStart(rtOutFront(x));return}}LIFE.st='go';WANDER.sx=HOMEX;WANDER.sy=HOMEY;WANDER.dx=x;WANDER.dy=y;WANDER.moving=true;
+function gaitTo(x,y,dash){if(SILL.on){const S=SILL;if(S.route||S.air||S.hop||S.tanV||(CAREFX.sick>0&&S.plane==='room'&&!S.inBowl&&!SWIM.on))return;x=sillClampX(x);y=HOMEY;if(S.inBowl){if(Math.abs(x-globalC.xc)>R*.5)routeStart(rtOutFront(x));return}}LIFE.st='go';WANDER.sx=HOMEX;WANDER.sy=HOMEY;WANDER.dx=x;WANDER.dy=y;WANDER.moving=true;
   if(LV('lifeGait'))Object.assign(GAIT,{on:true,tx:x,ty:y,dash,climb:false,ph:-1,prep:0,v:0,h:Math.atan2(y-HOMEY,x-HOMEX),k:1,str:1,last:false,off:0});
   else{WANDER.T=Math.max(.5,Math.hypot(x-HOMEX,y-HOMEY)/(mat.wander*(dash?2.5:1)*R*(REDUCED?.25:1)));WANDER.p=0}}
 // C1 C2：按在空白處的手指，離身體 3.5R 內最近的那根
@@ -3437,7 +3440,7 @@ function update(dt){
   if(SILL.on)sillStepPre();
   brainStep(dt,engaged);   // v2.41 大腦：需求漲落
   if(mat.life2>=.5)lifeStep(dt,idle,engaged);   // v2.19：休息／張望／出發／到了＋一縮一衝＋縮一下、甩一甩＋探（lifeRest、lifeGait 都關時照 v2.18 的走走停停）
-  else if(L>.5&&mat.wander>0&&!INTRO.on&&!ESC.on&&t>MOOD.cowerUntil){
+  else if(L>.5&&mat.wander>0&&!(CAREFX.sick>0)&&!INTRO.on&&!ESC.on&&t>MOOD.cowerUntil){
     if(!WANDER.moving&&t>WANDER.next){WANDER.sx=HOMEX;WANDER.sy=HOMEY;let sp=1;
       if(mat.camFollow>=.5){   // v2.17：從現在的位置往外走；dash 的機率走遠走快（2.5 倍速，鏡頭跟不上就跑出畫面一點）。離起點 3 個畫面寬以上就往回走
         const far=Math.random()<mat.dash,dist=W*(far?.5+.4*Math.random():.2+.3*Math.random());let a=Math.random()*2*Math.PI;   // v2.18：一般也走得開（多米：一直停在中央）
@@ -3666,7 +3669,7 @@ function rtPoke(p){const side=p.x>globalC.xc?1:-1,tx=sillClampX(p.x-side*(p.hw+R
   return[RT.walk('floor',tx),look(2.6),RT.wait(.5),RT.sniff(a,1,1.8),look(2.2),RT.sniff(a,1.25,1.8),RT.fn(()=>{if(Math.abs(p.a)>.5||Math.abs(p.x-p.hx)>R*.25){MOOD.happyT=t;voice('happy',.6)}EYE.user=t+1.2})]}
 function floorWalkX(cx){const g=SILL.g,lo=g.l+R*.9;let hi=g.r-R*.9;for(const p of PROPS)if(!p.deco&&!p.gone&&p.x>cx)hi=Math.min(hi,p.x-p.hw-R*.95);if(hi-lo<R*.3)return null;return lo+(hi-lo)*Math.random()}
 // 牠自己想出門：看現在在哪一層，從能做的事裡挑。大半時間還是待著（v2.19：大半時間在休息）
-function sillGo(){const S=SILL,g=S.g,cx=globalC.xc,r=Math.random()/Math.max(.01,mat.envRoam||0);LIFE.st='rest';LIFE.until=t+2+2*Math.random();if(S.route||S.hop||S.air||!(mat.envRoam>0)||SNW.k>.3||SNW.loose.length||(S.stickT>=0&&CLING.on))return;   // v2.31 亮粉在沉的時候牠待著不出門；外面有亮粉時先去撿
+function sillGo(){const S=SILL,g=S.g,cx=globalC.xc,r=Math.random()/Math.max(.01,mat.envRoam||0);LIFE.st='rest';LIFE.until=t+2+2*Math.random();if(S.route||S.hop||S.air||(CAREFX.sick>0&&S.plane==='room'&&!S.inBowl)||!(mat.envRoam>0)||SNW.k>.3||SNW.loose.length||(S.stickT>=0&&CLING.on))return;   // v2.31 亮粉在沉的時候牠待著不出門；外面有亮粉時先去撿
   if(S.inBowl){if(r<.16)routeStart(rtOutFront(null));else if(r<.38&&mat.envFrame>=.5)routeStart(rtOverBack(Math.random()<.75?g.jr-R*(.8+.5*Math.random()):null));return}
   if(S.plane==='room'){const p=catPick();if(p&&Math.random()<(mat.catPush||0)*(.35+.4*IMP.tr)){routeStart(rtPoke(p));return}
     if(noBowl()&&Math.abs(cx-g.bx)<R*.3){if(r<.16){const x=floorWalkX(cx);if(x!=null&&Math.abs(x-cx)>R*.3)gaitTo(x,HOMEY,false)}else if(r<.38&&mat.envFrame>=.5)routeStart(rtOverBack(Math.random()<.75?g.jr-R*(.8+.5*Math.random()):null));return}   // v2.35 沒有碗：中間就是家
@@ -4245,7 +4248,7 @@ function drawFx(P){if(CAREFX.paint)CAREFX.paint(P);const f=FX();if(f===FX0)retur
     const gr=ctx.createLinearGradient(0,y0,0,base+amp*1.5);gr.addColorStop(0,`rgba(${Math.min(255,r+22)},${Math.min(255,g+18)},${Math.min(255,b+10)},.93)`);gr.addColorStop(1,`rgba(${r},${g},${b},.93)`);
     ctx.beginPath();ctx.moveTo(x0-4,y0-4);ctx.lineTo(x1+4,y0-4);for(let x=x1+4;x>=x0-4;x-=3)ctx.lineTo(x,yb(x));ctx.closePath();ctx.fillStyle=gr;ctx.fill()}
   ctx.restore()}
-function drawBlush(P){if(!VIEW.face||!EYE.L.length)return;const bk=CAREFX.blushK||1;const pz=EYE.pose||(eyePose(1/60),EYE.pose),lx=pz[0],ly=pz[1],rx=pz[2],ry=pz[3],a=Math.atan2(ry-ly,rx-lx),S=R*(mat.eyeSize||1)*SPLIT.k;ctx.save();fxClip(P);
+function drawBlush(P){if(!VIEW.face||!EYE.L.length)return;const bk=(CAREFX.blushK||1)*(1-.7*(CAREFX.sick||0));const pz=EYE.pose||(eyePose(1/60),EYE.pose),lx=pz[0],ly=pz[1],rx=pz[2],ry=pz[3],a=Math.atan2(ry-ly,rx-lx),S=R*(mat.eyeSize||1)*SPLIT.k;ctx.save();fxClip(P);
   for(const [x0,y0,sd] of [[lx,ly,-1],[rx,ry,1]]){const x=x0+Math.cos(a)*sd*S*.23,y=y0+Math.sin(a)*sd*S*.23+S*.11;ctx.save();ctx.translate(x,y);ctx.scale(S*.13*bk,S*.08*bk);const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(255,132,150,.72)');g.addColorStop(.55,'rgba(255,132,150,.42)');g.addColorStop(1,'rgba(255,132,150,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();if(bk>1){ctx.globalAlpha=Math.min(1,(bk-1)*1.6);ctx.fill()}ctx.restore()}ctx.restore()}
 // 窗台背景：先畫好整張存起來，每幀只貼一次。牠還是懸空的，重力和碗是下一片
 const SCENE={img:{},cache:{},loading:false};
@@ -4563,7 +4566,7 @@ CAREFX.step=dt=>{const it=FOOD.it;
   else if(it.st==='rest'){if(!SLP.on)look=[it.x,it.y];const calm=!fingers.size&&!S.grab&&!INTRO.on&&!S.air;
     if(!S.air&&foodTouch(it.x,it.y)){if(r.wants||!SLP.on)meet()}
     else if(u>FOODK.giveUp)foodBack(it);
-    else if(calm&&S.plane==='room'&&!S.inBowl&&!S.route&&!S.hop&&!ESC.on&&t-FOOD.huntT>FOODK.hunt&&(r.wants||!SLP.on)){FOOD.huntT=t;SLP.lastAny=t;if(SLP.on)wake(false);gaitTo(sillClampX(it.x),HOMEY,false)}}
+    else if(calm&&S.plane==='room'&&!S.inBowl&&!S.route&&!S.hop&&!ESC.on&&t-FOOD.huntT>FOODK.hunt&&!(CAREFX.sick>0)&&(r.wants||!SLP.on)){FOOD.huntT=t;SLP.lastAny=t;if(SLP.on)wake(false);gaitTo(sillClampX(it.x),HOMEY,false)}}
   else if(it.st==='sniff'){look=[it.x,it.y];if(u>FOODK.sniff){const d=it.x>=c.xc?1:-1;Object.assign(it,{st:'flick',t0:t,vx:d*R*1.6,vy:-R*4.2});FOOD.refused++;voice('protest',.4);sfxPlay('press',.2)}}
   else if(it.st==='flick'){it.vy+=R*SILLG*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.rot+=it.vx/rad*dt;look=[it.x,it.y];if(it.y>g.fl+R*.35||u>1.5)foodBack(it)}
   else if(it.st==='back'){const e=Math.min(1,u/.4),s=e*e*(3-2*e);it.x=it.x0+(tx-it.x0)*s;it.y=it.y0+(ty-rad-it.y0)*s;if(e>=1)foodReset()}
@@ -4671,7 +4674,7 @@ function famStep(dt){if(!foodLive()){famOff();return}
   if(FAM.lv!==FAM.to){const e=Math.min(1,Math.max(0,(t-FAM.t0)/FAMK.ease));FAM.lv=e>=1?FAM.to:FAM.from+(FAM.to-FAM.from)*e*e*(3-2*e)}
   famApply();
   if(n!==3||fingers.size){FAM.idle=0;return}   // 手指一碰就重算；牠在睡、在走、在忙別的只是暫停
-  const calm=t-lastTouch>5&&!SLP.on&&!ESC.on&&!GAIT.on&&!E4.on&&!INTRO.on&&SILL.plane==='room'&&!SILL.air&&!SILL.route&&(LIFE.st==='rest'||LIFE.st==='look')&&!CAREFX.hk&&FOOD.it.st==='tray';
+  const calm=t-lastTouch>5&&!SLP.on&&!ESC.on&&!GAIT.on&&!E4.on&&!INTRO.on&&SILL.plane==='room'&&!SILL.air&&!SILL.route&&(LIFE.st==='rest'||LIFE.st==='look')&&!CAREFX.hk&&!CAREFX.sick&&FOOD.it.st==='tray';
   if(!calm)return;
   FAM.idle+=dt;if(FAM.idle>=(FAM.fired?FAMK.every:FAMK.first)){FAM.idle=0;FAM.fired++;FAM.heartT=t;CAREFX.smileT=t+1.6;EYE.user=Math.max(EYE.user,t+2.4);MOOD.wagT=t+.15}}
 function famHeart(x,y,r,a){ctx.globalAlpha=a;ctx.beginPath();ctx.moveTo(x,y+r);ctx.bezierCurveTo(x-r*1.6,y-r*.1,x-r*.9,y-r*1.25,x,y-r*.4);ctx.bezierCurveTo(x+r*.9,y-r*1.25,x+r*1.6,y-r*.1,x,y+r);ctx.fill();ctx.stroke()}
@@ -4682,13 +4685,17 @@ function famDraw(){if(!foodLive())return;const u=t-FAM.heartT;if(!(u>=0&&u<2.2))
 {const s0=CAREFX.step,d0=CAREFX.draw;CAREFX.step=dt=>{s0(dt);famStep(dt)};CAREFX.draw=()=>{d0();famDraw()}}
 /* 養成版 C1：生病（.vibe/標準清單.md「養成版 片 C1」）。規則全在 care.js；這裡做兩件事：剛生病、剛好起來的那一刻存檔；生病時扣熟度。
    扣熟度是全案唯一寫 nienie.imp 的地方：先把舊值備份進養成存檔（raiseSave 成功）才寫。養成關著、沒有窗台、熟沒有要留時完全不碰 */
-const SICK={was:false,cured:0};
-function sickStep(){if(!foodLive()){SICK.was=false;return}
+const SICK={was:false,cured:0,boot:true,hop:false};
+/* 養成版 C2：CAREFX.sick 是畫面上病得多明顯（1 剛生病，好轉的 3 分鐘慢慢變 0），身體扁、顏色暗、眼睛沒神、不自己走、反應打折都讀它。好了那一刻：笑、冒愛心、出聲；醒著就再開心小跳一下 */
+function sickJoy(){FAM.heartT=t;CAREFX.smileT=t+2.2;EYE.user=Math.max(EYE.user,t+2.4);MOOD.happyT=t;MOOD.wagT=t+.15;voice.last=-9;voice('happy',.8);sfxPlay('ding',.4);SICK.hop=true}
+function sickStep(dt){if(!foodLive()){SICK.was=false;SICK.hop=false;SICK.boot=true;CAREFX.sick=0;return}
+  {const to=CARE.read(RAISE.st).sickK;if(SICK.boot){SICK.boot=false;CAREFX.sick=to}else CAREFX.sick+=(to-CAREFX.sick)*(1-Math.exp(-dt/1.2));if(!to&&CAREFX.sick<.002)CAREFX.sick=0}
+  if(SICK.hop&&!SLP.on&&!fingers.size&&hop()){SICK.hop=false}
   const sick=CARE.isSick(RAISE.st),changed=sick!==SICK.was;SICK.was=sick;
   if(sick&&mat.trKeep>=.5&&mat.imp>=.5){const old=RAISE.st,q=CARE.toll(old,RAISE.clock.now(),SLIMES[SLIME].id,IMP.tr);RAISE.st=q.st;
     if(q.tr!==IMP.tr){if(raiseSave()){IMP.tr=q.tr;impSave(true)}else RAISE.st=old;return}}
-  if(changed){if(!sick)SICK.cured++;raiseSave()}}
-{const s0=CAREFX.step;CAREFX.step=dt=>{s0(dt);sickStep()}}
+  if(changed){if(!sick){SICK.cured++;sickJoy()}raiseSave()}}
+{const s0=CAREFX.step;CAREFX.step=dt=>{s0(dt);sickStep(dt)}}
 // 面板的測試按鈕：真的改熟度（之後照常存進 nienie.imp），「還原」回到第一次按之前的值
 function famPanel(){const on=!!RAISE.on;for(const b of document.querySelectorAll('#fam-box [data-fam]')){b.disabled=!on;b.setAttribute('aria-pressed',String(on&&famStage(IMP.tr)===+b.getAttribute('data-fam')))}
   const has=FAM.before&&FAM.before.id===SLIMES[SLIME].id;$('fam-back').disabled=!on||!has;
