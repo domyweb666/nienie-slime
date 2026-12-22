@@ -32,6 +32,9 @@ final class CareLayer {
     /// 熟度四段的畫面值（網頁 CAREFX.tintK、eyeK、hiK、hi2、blushK、stare、smileT）。養成關著、沒有窗台時是 0、1、1、0、1、0、-9，跟沒有這一層一樣
     private(set) var tintK = 0.0, eyeK = 1.0, hiK = 1.0, hi2 = 0.0, blushK = 1.0, stare = 0.0, smileT = -9.0
     private(set) var heartT = -9.0    // 撒嬌冒愛心那一刻
+    /// 生病的樣子 0 到 1（網頁 CAREFX.sick）：剛生病 1，好轉的 3 分鐘慢慢變 0。0 時 SlimeRig、SlimeView 的每個接點都乘 1 或加 0
+    private(set) var sick = 0.0
+    var onTrust: (() -> Void)?        // 生病扣了熟度：呼叫的人馬上存熟度
     private(set) var look: (x: Double, y: Double)?
     private(set) var icon = false
     private(set) var food = Food()
@@ -61,11 +64,13 @@ final class CareLayer {
         save()
     }
 
-    /// 讀到比這版新的存檔時 writable 是 false，不蓋
-    func save() {
-        guard writable else { return }
+    /// 讀到比這版新的存檔時 writable 是 false，不蓋（回 false）
+    @discardableResult
+    func save() -> Bool {
+        guard writable else { return false }
         _ = read()
         CareSave.save(store, state: st, on: on)
+        return true
     }
 
     /// 關著回 nil
@@ -91,7 +96,13 @@ final class CareLayer {
     }
 
     func refill() {
-        if on { st = Care.fresh(clock.now()) }
+        if on {
+            var s = Care.fresh(clock.now())
+            let o = Care.sane(st, now: 0)
+            s.trBak = o.trBak; s.wishDay = o.wishDay; s.wish = o.wish; s.wishDone = o.wishDone
+            st = s
+            sickWas = false
+        }
         save()
     }
 
@@ -166,6 +177,8 @@ final class CareLayer {
         washStep(rig, dt: dt)
         lullStep(rig, dt: dt)
         famStep(rig, dt: dt)
+        sickStep(rig, dt: dt)
+        wishStep(rig, dt: dt)
     }
 
     private func foodStep(_ rig: SlimeRig, dt: Double) {
@@ -221,7 +234,7 @@ final class CareLayer {
                 if r.wants || !rig.careAsleep { meet(rig, wants: r.wants) }
             } else if u > Self.giveUp {
                 back()
-            } else if rig.careCalm && rig.careCanWalk && t - huntT > Self.hunt && (r.wants || !rig.careAsleep) {
+            } else if rig.careCalm && rig.careCanWalk && t - huntT > Self.hunt && sick == 0 && (r.wants || !rig.careAsleep) {
                 huntT = t
                 rig.careWalk(to: food.x)
             }
@@ -245,7 +258,9 @@ final class CareLayer {
             let e = min(1, u / 0.35), s = e * e * (3 - 2 * e)
             food.x = food.x0 + (c.x - food.x0) * s; food.y = food.y0 + (c.y - food.y0) * s
             if e >= 1 {
-                st = Care.feed(st, now: clock.now()).st
+                let q = Care.feed(st, now: clock.now())
+                st = q.st
+                if q.ate { wishHit(rig, "eat") }
                 save()
                 onFed?()
                 bulgeT = t
@@ -356,6 +371,7 @@ final class CareLayer {
             rig.careLookAtYou(1.6)
             rig.careHappy()
             rig.onEvent?(.ding(gain: 0.4))
+            wishHit(rig, "wash")
             save()
         } else if wiped || (was && !washing) {
             save()   // 揉掉一塊、或手停下來：存一次（揉到一半關掉也記得）
@@ -421,6 +437,7 @@ final class CareLayer {
                 rig.careFallAsleep()
                 rig.onEvent?(.fx(kind: "sigh", gain: 0.5, delay: 0))
                 rig.onEvent?(.hap(intensity: 0.3, sharpness: 0.2))   // 睡著那一下輕震
+                wishHit(rig, "sleep")
                 save()
             }
         }
@@ -477,12 +494,128 @@ final class CareLayer {
         }
         famApply()
         if n != 3 || !rig.fingers.isEmpty { famIdle = 0; return }   // 手指一碰就重算；牠在睡、在走、在忙別的只是暫停
-        if !(rig.careIdle && hk == 0 && food.st == .tray) { return }
+        if !(rig.careIdle && hk == 0 && sick == 0 && food.st == .tray) { return }
         famIdle += dt
         if famIdle >= (famFired > 0 ? Self.famEvery : Self.famFirst) {
             famIdle = 0; famFired += 1
             heartT = t; smileT = t + 1.6
             rig.careCuddle()
         }
+    }
+
+    // MARK: - 生病（網頁 SICK、sickStep、sickJoy）。規則在 Care；這裡做畫面值、扣熟度、好起來的慶祝
+
+    private var sickWas = false, sickHop = false, sickBoot = true
+
+    /// 好起來那一刻：笑、冒愛心、出聲；醒著就再開心小跳一下
+    private func sickJoy(_ rig: SlimeRig) {
+        let t = rig.careNow
+        heartT = t; smileT = t + 2.2
+        rig.careCheer(look: 2.4)
+        rig.careSayHappy(0.8)
+        rig.onEvent?(.ding(gain: 0.4))
+        sickHop = true
+    }
+
+    private func sickStep(_ rig: SlimeRig, dt: Double) {
+        guard isLive(rig) else { sickWas = false; sickHop = false; sickBoot = true; sick = 0; return }
+        let to = Care.read(st).sickK
+        if sickBoot { sickBoot = false; sick = to } else { sick += (to - sick) * (1 - exp(-dt / 1.2)) }
+        if to == 0 && sick < 0.002 { sick = 0 }
+        if sickHop && !rig.careAsleep && rig.fingers.isEmpty && rig.careHop() { sickHop = false }
+        let ill = Care.isSick(st), changed = ill != sickWas
+        sickWas = ill
+        // 扣熟度：先把舊值備份進養成存檔（save 成功）才寫
+        if ill && rig.params.trKeep >= 0.5 && rig.params.imp >= 0.5 {
+            let old = st, tr = rig.impTrust
+            let q = Care.toll(old, now: clock.now(), pet: rig.sgId, trust: tr)
+            st = q.st
+            if q.tr != tr {
+                if save() { rig.careSetTrust(q.tr); onTrust?() } else { st = old }
+                return
+            }
+        }
+        if changed {
+            if !ill { sickJoy(rig) }
+            save()
+        }
+    }
+
+    // MARK: - 每天的願望（網頁 WISHK、WISH、wishStep、wishHit）。抽哪一個、做不做得到在 Care；畫泡泡在 CareWishArt
+
+    /// 做到時熟度多漲多少（乘這隻的熟得快慢）、呼嚕累計幾秒算揉到、幾秒後小跳、泡泡啵掉花多久、淡入淡出
+    static let wishPop = 0.45
+    private static let wishTrust = 0.03, wishPurr = 3.0, wishHop = 0.6, wishEase = 0.22
+
+    private(set) var wishA = 0.0          // 泡泡的濃淡 0 到 1（網頁 CAREFX.wishA）
+    private(set) var wishKind = ""        // 泡泡裡畫的是哪一個（淡出時還留著）
+    private(set) var wishPopT = -9.0      // 啵的那一刻
+    private var wishSalt = 0, wishG = 0.0, wishHopAt = 0.0
+
+    /// 抽願望用這隻固定的種子（面板改外形種子不影響）
+    private func wishSeed(_ rig: SlimeRig) -> Double {
+        var p = rig.params
+        SlimeKind(rawValue: rig.sgId)?.apply(&p)
+        return p.seed
+    }
+
+    /// 剛做了一件事（餵進去、整隻洗乾淨、哄睡著、揉到呼嚕）：是今天的願望就啵掉泡泡、開心、熟度多漲一點。先存「做到了」再加熟度，重開不會加兩次
+    private func wishHit(_ rig: SlimeRig, _ kind: String) {
+        guard isLive(rig) else { return }
+        let q = Care.wishHit(st, now: clock.now(), kind: kind)
+        st = q.st
+        guard q.met else { return }
+        let saved = save()
+        let t = rig.careNow
+        wishKind = kind; wishPopT = t; wishHopAt = t + Self.wishHop; wishG = 0; wishA = 0
+        smileT = t + 2
+        rig.careCheer(look: 2.2)
+        rig.onEvent?(.sfx(kind: "press", gain: 0.35, rate: 1))
+        rig.onEvent?(.ding(gain: 0.4))
+        if saved && rig.params.imp >= 0.5 {
+            rig.careSetTrust(min(1, rig.impTrust + Self.wishTrust * rig.params.trRate))
+            onTrust?()
+        }
+    }
+
+    private func wishStep(_ rig: SlimeRig, dt: Double) {
+        guard isLive(rig) else { wishA = 0; wishKind = ""; wishHopAt = 0; wishPopT = -9; wishG = 0; return }
+        let t = rig.careNow
+        if wishPopT > t + 0.01 { wishPopT = -9 }   // 時鐘被倒回去（換隻、重建）
+        if wishHopAt > t + 2 { wishHopAt = 0 }
+        let q = Care.wishRoll(st, now: clock.now(), seed: wishSeed(rig))
+        st = q.st
+        if q.changed { wishG = 0; save() }
+        if st.wish == "purr" && !st.wishDone && rig.purr > 0.3 && !rig.fingers.isEmpty && !rig.careAsleep {
+            wishG += dt
+            if wishG >= Self.wishPurr { wishHit(rig, "purr") }
+        }
+        if wishHopAt != 0 && t >= wishHopAt && !rig.careAsleep && rig.fingers.isEmpty && rig.careHop() {
+            wishHopAt = 0
+            rig.careSayHappy(0.8)
+        }
+        let k = rig.careAsleep || sick > 0.05 || rig.careEntering ? "" : Care.wishShow(st, now: clock.now())
+        if !k.isEmpty { wishKind = k }
+        wishA += ((k.isEmpty ? 0 : 1) - wishA) * (1 - exp(-dt / Self.wishEase))
+        if k.isEmpty && wishA < 0.02 { wishA = 0 }
+    }
+
+    /// 面板那一行：今天想要什麼、做了沒
+    func wishText() -> String {
+        guard let r = read() else { return "" }
+        let now = clock.now()
+        if st.wish.isEmpty || st.wishDay != Care.dayOf(now) { return r.sick ? "今天沒有願望（生病中）" : "今天還沒有願望" }
+        let name = ["eat": "吃草莓", "wash": "揉乾淨", "sleep": "摸到睡著", "purr": "輕輕揉"][st.wish] ?? ""
+        let done = st.wishDone ? "　做了" : (Care.wishShow(st, now: now).isEmpty ? "　還沒做（現在做不到，泡泡收著）" : "　還沒做")
+        return "今天想要：" + name + done
+    }
+
+    /// 面板「重抽願望」
+    func rerollWish(_ rig: SlimeRig) {
+        guard on else { return }
+        wishSalt += 1
+        st = Care.wishRoll(st, now: clock.now(), seed: wishSeed(rig), salt: wishSalt).st
+        wishG = 0
+        save()
     }
 }

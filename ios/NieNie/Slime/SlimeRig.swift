@@ -661,7 +661,7 @@ final class SlimeRig {
     /// v2.68 P3 (web hop(hh, vx, ct, landA)): hh how high (R multiples, 0 = the old 0.3), vx sideways speed (points a second), ct crouch seconds (0 = 0.07), landA the landing squash (0 = the old); true if it got going
     @discardableResult private func hop(_ hh: Double = 0, _ vx: Double = 0, _ ct: Double = 0, _ landA: Double = 0) -> Bool {
         if sillOn && (sillAir || sillRoute != nil || sillTanV) { return false }   // v2.28 窗台: not while falling; v2.30 not on a route
-        guard !introOn, N > 0 else { return false }
+        guard !introOn, N > 0, (care?.sick ?? 0) <= 0.5 else { return false }   // 養成：生病跳不起來
         var y1 = -1e9
         for i in bnd { y1 = max(y1, Y[i]) }
         introMini = true; introOn = true; introPh = .crouch; introK = 0; introN = 1; introPT = 0; introSq = 0; introFloor = y1
@@ -3498,7 +3498,7 @@ final class SlimeRig {
         }
         if mat.life2 >= 0.5 {
             lifeStep(dt, idle, engaged)   // v2.19: rest / look / go / arrive + the pulse gait + flinch, shake-off + sniffing (with lifeRest and lifeGait off, v2.18's walk-and-pause)
-        } else if L > 0.5 && mat.wander > 0 && !introOn && !escOn && t > cowerUntil {
+        } else if L > 0.5 && mat.wander > 0 && !((care?.sick ?? 0) > 0) && !introOn && !escOn && t > cowerUntil {
             if !wanderMoving && t > wanderNext {
                 wanderSX = homeX; wanderSY = homeY
                 var sp = 1.0
@@ -3705,6 +3705,7 @@ final class SlimeRig {
         }
         if let care {   // 養成：餓了扁一點（餓到底寬 ×1.07 高 ×0.88）；吞下去鼓一下，0.6 秒
             if care.hk > 0 { posX *= 1 + 0.07 * care.hk; posY *= 1 - 0.12 * care.hk }
+            if care.sick > 0 { posX *= 1 + 0.09 * care.sick; posY *= 1 - 0.14 * care.sick }   // 生病趴著（寬 ×1.09 高 ×0.86）
             let v: Double = t - care.shakeT   // 洗乾淨抖一下，0.7 秒
             if v >= 0 && v < 0.7 { let e: Double = sin(v * 37.7) * (1 - v / 0.7); posX *= 1 + 0.08 * e; posY *= 1 - 0.08 * e }
             if care.yawn > 0 { posY *= 1 + 0.06 * care.yawn; posX *= 1 - 0.035 * care.yawn }   // 打呵欠身體伸一下
@@ -4832,6 +4833,7 @@ final class SlimeRig {
     private func sillGo() {
         lifeSt = .rest; lifeUntil = t + 2 + 2 * Double.random(in: 0..<1, using: &rng)
         guard sillG != nil, !clusters.isEmpty, sillRoute == nil, sillHop == nil, !sillAir, params.envRoam > 0, snwK <= 0.3, sillStickT < 0, !clingOn else { return }   // v2.31: while the glitter settles it stays in
+        if (care?.sick ?? 0) > 0 && sillPlane == .room && !sillInBowl { return }   // 養成：生病待在原地
         let cx0 = clusters[gi].xc, r = Double.random(in: 0..<1, using: &rng) / max(0.01, params.envRoam)
         if sillInBowl { if r < 0.16 { routeStart(rtOutFront(nil)) }; return }
         if sillPlane == .frame { routeStart(rtFromWall() + rtBackIn()); return }   // v2.31: it does not climb the frame by itself, it comes back in
@@ -7207,6 +7209,7 @@ final class SlimeRig {
         var x = x, y = y
         if sillOn {   // v2.28 窗台: along the sill only; not in the air, mid-hop or on a route; v2.30 from inside the bowl it climbs out first
             if sillRoute != nil || sillAir || sillHop != nil || sillTanV { return }
+            if (care?.sick ?? 0) > 0 && sillPlane == .room && !sillInBowl && !swimOn { return }   // 養成：生病不自己走
             x = sillClampX(x); y = homeY
             if sillInBowl { if !clusters.isEmpty && abs(x - clusters[gi].xc) > R * 0.5 { routeStart(rtOutFront(x)) }; return }
         }
@@ -7306,7 +7309,7 @@ final class SlimeRig {
         voiceLast = t
         let r: Double = (1 + 0.1 * impTrust - 0.08 * impWary) * Double.random(in: 0.96..<1.04, using: &rng) * params.voicePitch
         if let at, at > t, params.sndB5 >= 0.5 { flSay = FlSay(at: at, kind: kind, gain: g, rate: r); return }   // v2.63 B5 (web voice(kind, g, at)): `at` is the flinch (flAt); the sound waits for that frame
-        onEvent?(.voice(kind: kind, gain: g, rate: r))
+        onEvent?(.voice(kind: kind, gain: g * (1 - 0.55 * (care?.sick ?? 0)), rate: r))   // 養成：生病叫得小聲
     }
     /// v2.63 B2 (web pressForce, B2K): the press sound from how hard the finger landed: the 3D Touch force where there is one, else the contact
     /// size (majorRadius 18 pt a fingertip … 42 pt a flat pad), 0.35 … 0.95; neither → 0.7 as before.
@@ -7650,7 +7653,7 @@ final class SlimeRig {
         guard iv3(params.e4), !clusters.isEmpty else { e4On = false; return false }
         if !e4On {
             if e4Wait < 0 { e4Wait = (10 + Double.random(in: 0..<10, using: &rng)) * params.e4Mul }
-            guard impTrust > 0.5, Double(e4Count) < 3 + (2 * exLevel()).rounded(), (brOn ? brain.want == "greet" : t - lastTouch > e4Wait), t - e4LastT > 40, fingers.isEmpty, lifeSt == .rest else { return false }   // v2.63 大腦: it comes when it wants to be stroked (brainPick), not on a timer
+            guard !((care?.sick ?? 0) > 0), impTrust > 0.5, Double(e4Count) < 3 + (2 * exLevel()).rounded(), (brOn ? brain.want == "greet" : t - lastTouch > e4Wait), t - e4LastT > 40, fingers.isEmpty, lifeSt == .rest else { return false }   // v2.63 大腦: it comes when it wants to be stroked (brainPick), not on a timer
             let q = toWorld(W / 2, viewV.y + H * 0.12), dx = q.x - clusters[gi].xc, dy = q.y - clusters[gi].yc, d = hypot(dx, dy)
             e4On = true; e4Wave = false; e4T0 = t
             if brOn { brain.want = ""; brain.s = max(0, brain.s - 0.6) }
@@ -9217,7 +9220,7 @@ extension SlimeRig {
     @discardableResult fileprivate func jigKick(_ A: Double, _ h: Double, _ src: String, _ mul: Double = 1) -> Bool {
         guard params.jig >= 0.5 else { return false }
         let q: (f: Double, tau: Double) = Self.jigM[materialKey] ?? (4.5, 0.15)
-        var a: Double = A * (0.85 + 0.3 * jigRnd()) * mul
+        var a: Double = A * (0.85 + 0.3 * jigRnd()) * mul * (1 - 0.6 * (care?.sick ?? 0))   // 養成：生病晃得小
         if slpOn { a *= 1.3 }
         if reduceMotion { a *= 0.5 }
         if a <= 0 { return false }
@@ -9265,6 +9268,8 @@ extension SlimeRig {
         tchS = UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970 * 1000))   // the web seeds from the time (no Math.random): each opening differs
     }
     fileprivate func posePulse(_ sx: Double, _ sy: Double, _ atk: Double, _ hold: Double, _ rel: Double, _ wob: Bool) {
+        var sx = sx, sy = sy
+        if let sick = care?.sick, sick > 0 { let k = 1 - 0.6 * sick; sx = 1 + (sx - 1) * k; sy = 1 + (sy - 1) * k }   // 養成：生病反應剩四成
         poseList.append(PoseP(t0: t, sx: sx, sy: sy, atk: atk, hold: hold, rel: rel, wob: wob))
     }
     /// the product of every pulse's envelope on the rest shape's proportions (nil = nothing going on)
@@ -9779,6 +9784,7 @@ extension SlimeRig {
     var careNow: Double { t }
     var careCentre: (x: Double, y: Double)? { clusters.indices.contains(gi) ? (clusters[gi].xc, clusters[gi].yc) : nil }
     var careAsleep: Bool { slpOn }
+    var careEntering: Bool { introOn && !introMini }   // 開場、換隻進場（開心小跳不算）
     var careAir: Bool { sillAir }
     /// 沒有手指、不在手上、不在進場、不在空中
     var careCalm: Bool { fingers.isEmpty && !sillGrab && !introOn && !sillAir }
@@ -9823,6 +9829,11 @@ extension SlimeRig {
     func careSetTrust(_ v: Double) { impTrust = v }
     /// 洗乾淨很開心
     func careHappy() { happyT = t; voiceLast = -9; voice("happy", 0.7) }
+    /// 好起來、願望做到：看你、笑、搖偽足
+    func careCheer(look seconds: Double) { eyeUser = max(eyeUser, t + seconds); happyT = t; wagT = t + 0.15 }
+    func careSayHappy(_ gain: Double) { voiceLast = -9; voice("happy", gain) }
+    /// 開心小跳；跳不了回 false
+    func careHop() -> Bool { hop() }
     /// 自己走到窗台上的那個位置（睡著就先醒）
     func careWalk(to x: Double) {
         slpLastAny = t
