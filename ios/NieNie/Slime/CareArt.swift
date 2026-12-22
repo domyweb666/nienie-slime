@@ -10,6 +10,7 @@ final class CareArt {
     private let berry = CALayer()
     private let hearts = [CAShapeLayer(), CAShapeLayer(), CAShapeLayer()]   // 熟度第四段撒嬌
     private var builtR = -1.0
+    private let wish = CareWishArt()   // 頭上的願望泡泡
 
     private static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor { UIColor(hex: hex, alpha: a).cgColor }
     private static let shade = UIColor(red: 120 / 255, green: 70 / 255, blue: 40 / 255, alpha: 1)
@@ -39,6 +40,7 @@ final class CareArt {
             h.fillColor = Self.rgb(0xFF6F91); h.strokeColor = Self.rgb(0xFFFFFF); h.lineWidth = 2; h.lineJoin = .round; h.isHidden = true
             layer.addSublayer(h)
         }
+        layer.addSublayer(wish.layer)   // 最上面
     }
 
     /// 草莓畫一次，半徑 CareLayer.rad，四周留半個半徑給葉子
@@ -110,7 +112,7 @@ final class CareArt {
         }
     }
 
-    func update(_ rig: SlimeRig) {
+    func update(_ rig: SlimeRig, top: Double) {
         guard let care = rig.care, care.isLive(rig), let g = rig.sillG else { layer.isHidden = true; return }
         layer.isHidden = false
         let z = rig.camZ, v = rig.viewV
@@ -134,6 +136,7 @@ final class CareArt {
         iconDisc.strokeColor = on ? Self.rgb(0xB9552F) : Self.rgb(0xB9A58D)
         iconBowl.fillColor = on ? Self.rgb(0xFFFFFF) : Self.rgb(0xB9A58D)
         drawHearts(rig, care)
+        wish.update(rig, care, top: top)
         // 食物
         let it = care.food, u = care.now - it.t0
         contact.isHidden = true
@@ -151,6 +154,183 @@ final class CareArt {
                 contact.position = CGPoint(x: it.x, y: g.fl + 1)
             }
             placeBerry(it.x, it.y, scale: it.st == .held ? 1.12 : 1, alpha: 1, rot: it.rot)
+        }
+    }
+}
+
+/// 頭上的願望泡泡（網頁 wishBubble、wishIcon、wishPlace、wishPop、wishDraw）。世界座標，掛在 CareArt 最上面。
+/// 泡泡和裡面的圖示四種各畫一張圖存著；尾巴兩顆小圓、啵掉的短線是向量。畫在身體外面，不碰身體的點
+final class CareWishArt {
+    let layer = CALayer()
+    private let bubble = CALayer(), burst = CAShapeLayer()
+    private let tail = [CAShapeLayer(), CAShapeLayer()]
+    private var images: [String: CGImage] = [:]
+    private var shown = ""
+
+    /// 網頁的 WISHK：泡泡半徑、往旁邊放多遠（R）
+    private static let r = 24.0, dx = 0.66, side = 60.0
+    private static let ink = UIColor(hex: 0x5A3A2E).cgColor, paper = UIColor(hex: 0xFFFAF3).cgColor
+
+    init() {
+        bubble.bounds = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
+        for t in tail { t.fillColor = Self.paper; t.strokeColor = Self.ink; t.lineWidth = 2.6; layer.addSublayer(t) }
+        layer.addSublayer(bubble)
+        burst.fillColor = nil; burst.strokeColor = Self.ink; burst.lineWidth = 2.6; burst.lineCap = .round
+        layer.addSublayer(burst)
+        hide()
+    }
+
+    private func hide() {
+        bubble.isHidden = true; burst.isHidden = true
+        for t in tail { t.isHidden = true }
+    }
+
+    /// 泡泡放哪：頭頂右上方（右邊放不下就左上方）；上面頂到按鈕列就往下壓、同時往旁邊讓開眼睛。回世界座標，tail 是尾巴指向哪裡（被壓到頭頂以下時不畫）
+    private func place(_ rig: SlimeRig, _ xc: Double, top limit: Double) -> (x: Double, y: Double, tail: (x: Double, y: Double)?) {
+        var top = 1e9
+        for p in rig.boundaryPoints() { top = min(top, p.y) }
+        let v = rig.viewV, z = rig.camZ, m = Self.r + 5, R = rig.R, W = v.x * 2
+        func sx(_ x: Double) -> Double { (x - rig.camX) * z + v.x }
+        func wx(_ x: Double) -> Double { (x - v.x) / z + rig.camX }
+        let lim = wx(0) + m / z, lim2 = wx(W) - m / z, minY = (limit + m - v.y) / z + rig.camY
+        var side: Double = sx(xc + R * Self.dx) + m > W ? -1 : 1
+        var x = xc + side * R * Self.dx, y = top - Self.r * 0.55
+        if y < minY {
+            y = minY; x = xc + side * R * 1.02
+            if sx(x) + side * m > W || sx(x) + side * m < 0 { side = -side; x = xc + side * R * 1.02 }
+        }
+        let at: (x: Double, y: Double)? = y > top ? nil : (xc + side * R * 0.42, top + R * 0.2)
+        return (max(lim, min(lim2, x)), y + sin(rig.careNow * 2.1) * 2, at)
+    }
+
+    func update(_ rig: SlimeRig, _ care: CareLayer, top: Double) {
+        hide()
+        let u = rig.careNow - care.wishPopT, popping = u >= 0 && u < CareLayer.wishPop
+        let a = care.wishA, kind = care.wishKind
+        guard !kind.isEmpty, popping || a > 0.02, let c = rig.careCentre else { return }
+        if shown != kind {
+            if images[kind] == nil { images[kind] = Self.image(kind) }
+            bubble.contents = images[kind]; shown = kind
+        }
+        let p = place(rig, c.x, top: top), r = Self.r
+        func show(_ alpha: Double, _ scale: Double) {
+            bubble.isHidden = false
+            bubble.position = CGPoint(x: p.x, y: p.y)
+            bubble.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+            bubble.opacity = Float(alpha)
+        }
+        if popping {   // 啵：泡泡脹大變淡，四周噴幾道短線
+            let e = u / CareLayer.wishPop
+            if e < 0.55 { show(1 - e / 0.55, 1 + 0.8 * e) }
+            let path = CGMutablePath()
+            for i in 0..<8 {
+                let w = Double(i) * .pi / 4 + 0.4, d = r * (1.05 + 0.7 * e), d2 = d + 9 * (1 - e)
+                path.move(to: CGPoint(x: p.x + cos(w) * d, y: p.y + sin(w) * d))
+                path.addLine(to: CGPoint(x: p.x + cos(w) * d2, y: p.y + sin(w) * d2))
+            }
+            burst.isHidden = false; burst.path = path; burst.opacity = Float(1 - e * e)
+            return
+        }
+        let s = 0.7 + 0.3 * a
+        show(a, s)
+        guard let at = p.tail else { return }
+        let dot: [(q: Double, r: Double)] = [(0.3, 0.2), (0.62, 0.11)]
+        for (l, k) in zip(tail, dot) {
+            var d = hypot(at.x - p.x, at.y - p.y)
+            if d == 0 { d = 1 }
+            let m = r * s + d * k.q * 0.4, rr = r * k.r * s
+            let x = p.x + (at.x - p.x) / d * m, y = p.y + (at.y - p.y) / d * m
+            l.isHidden = false
+            l.path = CGPath(ellipseIn: CGRect(x: x - rr, y: y - rr, width: 2 * rr, height: 2 * rr), transform: nil)
+            l.opacity = Float(a)
+        }
+    }
+
+    /// 泡泡加圖示，原點在泡泡中心
+    private static func image(_ kind: String) -> CGImage? {
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 6
+        let img = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: fmt).image { ctx in
+            let g = ctx.cgContext
+            g.translateBy(x: side / 2, y: side / 2)
+            g.setFillColor(paper); g.setStrokeColor(ink); g.setLineWidth(2.6)
+            g.addEllipse(in: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r))
+            g.drawPath(using: .fillStroke)
+            icon(g, kind)
+        }
+        return img.cgImage
+    }
+
+    /// 四個圖示：平塗、粗描邊，畫在半徑 24 的泡泡裡
+    private static func icon(_ g: CGContext, _ kind: String) {
+        func color(_ hex: UInt32) -> CGColor { UIColor(hex: hex).cgColor }
+        func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+        g.setLineJoin(.round); g.setLineCap(.round); g.setStrokeColor(ink); g.setLineWidth(2.4)
+        func paint(_ path: CGPath, _ c: UInt32) {
+            g.addPath(path); g.setFillColor(color(c)); g.drawPath(using: .fillStroke)
+        }
+        func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double) -> CGPath {
+            CGPath(ellipseIn: CGRect(x: x - rx, y: y - ry, width: 2 * rx, height: 2 * ry), transform: nil)
+        }
+        /// 網頁的 arc：角度往正的方向走（y 往下時是順時針）
+        func arc(_ x: Double, _ y: Double, _ radius: Double, _ a0: Double, _ a1: Double) {
+            g.addArc(center: pt(x, y), radius: radius, startAngle: a0, endAngle: a1, clockwise: false)
+        }
+        switch kind {
+        case "eat":
+            let body = CGMutablePath()
+            body.move(to: pt(0, 13))
+            body.addCurve(to: pt(0, -7), control1: pt(-16, 4), control2: pt(-13, -12))
+            body.addCurve(to: pt(0, 13), control1: pt(13, -12), control2: pt(16, 4))
+            paint(body, 0xEE5B55)
+            let leaf = CGMutablePath()
+            leaf.addLines(between: [pt(0, -5), pt(-9, -11), pt(-2, -10), pt(0, -15), pt(2, -10), pt(9, -11)])
+            leaf.closeSubpath()
+            paint(leaf, 0x7FB866)
+            g.setFillColor(color(0xFFE9B8))
+            for (x, y) in [(-5.0, -1.0), (4.0, 1.0), (-1.0, 6.0)] { g.fillEllipse(in: CGRect(x: x - 1.2, y: y - 1.8, width: 2.4, height: 3.6)) }
+        case "wash":
+            g.saveGState()
+            g.rotate(by: -0.18)
+            paint(CGPath(roundedRect: CGRect(x: -13, y: 0, width: 24, height: 13), cornerWidth: 6, cornerHeight: 6, transform: nil), 0xFFB8CC)
+            g.restoreGState()
+            paint(oval(-6, -6, 6.5, 6.5), 0xCDEEFF)
+            paint(oval(6, -9, 4.5, 4.5), 0xCDEEFF)
+            paint(oval(10, 0, 3, 3), 0xCDEEFF)
+            g.setStrokeColor(color(0xFFFFFF)); g.setLineWidth(1.6)
+            arc(-6, -6, 3.4, 3.4, 4.6)
+            g.strokePath()
+        case "sleep":
+            let moon = CGMutablePath()
+            moon.addArc(center: pt(-2, 1), radius: 13, startAngle: 0.5, endAngle: 4.9, clockwise: false)
+            moon.addCurve(to: pt(9.4, 7.2), control1: pt(-7, -4), control2: pt(-2, 10))
+            moon.closeSubpath()
+            paint(moon, 0xFFD45C)
+            let star = CGMutablePath()
+            star.addLines(between: (0..<8).map { i -> CGPoint in
+                let a = Double(i) * .pi / 4, q: Double = i % 2 == 1 ? 2 : 6
+                return pt(9 + q * cos(a), -8 + q * sin(a))
+            })
+            star.closeSubpath()
+            g.setLineWidth(1.8)
+            paint(star, 0xFFD45C)
+        case "purr":   // 一隻手加兩道摸過去的弧線
+            let skin = color(0xFFD2A8)
+            g.saveGState()
+            g.translateBy(x: 2, y: 1); g.rotate(by: -0.35)
+            let fingers: [(Double, Double, Double, Double)] = [(-5, 3, -6, -9), (0, 3, 0, -11), (5, 3, 6, -8), (-5, 7, -11, 0)]
+            for (w, c) in [(9.6, ink), (5.4, skin)] {
+                g.setStrokeColor(c); g.setLineWidth(w)
+                for f in fingers { g.move(to: pt(f.0, f.1)); g.addLine(to: pt(f.2, f.3)); g.strokePath() }
+                g.setLineWidth(w > 5.6 ? w - 5.6 : w)   // 網頁設負的寬度會被忽略，沿用前一個
+                g.addPath(oval(0, 5, 7, 7)); g.strokePath()
+            }
+            g.setFillColor(skin); g.fillEllipse(in: CGRect(x: -6.4, y: -1.4, width: 12.8, height: 12.8))
+            g.restoreGState()
+            g.setStrokeColor(ink); g.setLineWidth(2.2)
+            for q in [15.0, 19.5] { arc(1, 0, q, 2.75, 3.55); g.strokePath() }
+        default:
+            break
         }
     }
 }

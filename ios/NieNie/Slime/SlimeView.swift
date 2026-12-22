@@ -1180,7 +1180,7 @@ final class SlimeView: UIView {
 
         drawSpecks()
         updateScene()   // v2.28 窗台
-        careArt.update(rig)   // 養成
+        careArt.update(rig, top: safeAreaInsets.top + 14 + 46 + 4)   // 養成；top 是上面那一列（標題、聲音鈕）的下緣
         drawGlitter()   // v2.31 搖晃沉澱
         drawJelly(body: bodyPath(P), outline: P, z: z)   // v2.28 果凍皮
         careDirt.update(rig, body: bodyPath(P), z: z)   // 養成

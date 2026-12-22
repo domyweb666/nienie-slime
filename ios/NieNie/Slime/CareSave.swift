@@ -7,6 +7,7 @@ import Foundation
 /// full 肚子 0 到 1；t 這些數字是幾點算的（毫秒）；on 養成總開關；dirt 身上每一塊斑 0 到 1；tired 睏 0 到 1；nap 幾點睡著的（0 是醒著）。
 /// 舊存檔沒有 dirt、tired、nap：當作乾淨、不睏、醒著，版本號不變。
 /// 健康那幾格（starveAt、filthAt、sickAt、wellAt、soothed、sickPet、sickTr、shed、trBak，意思見 `Care.State`）沒有的話當作健康。
+/// wishDay、wish、wishDone 是每日願望；缺或壞都當沒有願望。
 /// 之後改格式：version 加 1，在 up 補一條「從舊版轉成下一版」，舊資料才讀得回來。
 enum CareSave {
     static let key = "nienie.care", badKey = "nienie.care.bad", version = 1, maxLen = 4096
@@ -78,6 +79,10 @@ enum CareSave {
         raw1.sickTr = num(o["sickTr"]) ?? -1
         raw1.shed = num(o["shed"]) ?? 0
         for (k, v) in o["trBak"] as? [String: Any] ?? [:] { if let x = num(v) { raw1.trBak[k] = x } }
+        let day = num(o["wishDay"]) ?? 0
+        raw1.wishDay = day >= 19700101 && day <= 99991231 && day == day.rounded(.down) ? Int(day) : 0
+        raw1.wish = o["wish"] as? String ?? ""
+        raw1.wishDone = truthy(o["wishDone"])
         let st = Care.sane(raw1, now: now)
         return Loaded(st: st, on: num(o["on"]) != 0, status: status, writable: writable)
     }
@@ -102,7 +107,9 @@ enum CareSave {
         let bak = s.trBak.keys.sorted().map { "\"\($0)\":\(six(s.trBak[$0] ?? 0))" }.joined(separator: ",")
         let health = ",\"starveAt\":\(ms(s.starveAt)),\"filthAt\":\(ms(s.filthAt)),\"sickAt\":\(ms(s.sickAt)),\"wellAt\":\(ms(s.wellAt)),\"soothed\":\(s.soothed ? 1 : 0)"
         let toll = ",\"sickPet\":\(pet),\"sickTr\":\(s.sickTr < 0 ? "-1" : six(s.sickTr)),\"shed\":\(six(s.shed)),\"trBak\":{\(bak)}"
-        let tail = ",\"dirt\":[\(dirt)],\"tired\":\(six(s.tired)),\"nap\":\(nap)" + health + toll + "}"
+        // wish 在 sane() 裡檢查過，只會是四種之一或空字串
+        let wish = ",\"wishDay\":\(s.wishDay),\"wish\":\"\(s.wish)\",\"wishDone\":\(s.wishDone ? 1 : 0)"
+        let tail = ",\"dirt\":[\(dirt)],\"tired\":\(six(s.tired)),\"nap\":\(nap)" + health + toll + wish + "}"
         store.set(head + tail, forKey: key)
     }
 }

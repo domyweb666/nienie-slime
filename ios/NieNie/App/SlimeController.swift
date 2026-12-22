@@ -199,13 +199,14 @@ final class SlimeController: ObservableObject {
 
     private let care = CareLayer()
     let notify = CareNotify()
-    struct CarePanel: Equatable { var text = ""; var more = ""; var on = true; var note = ""; var stage = -1; var canRestore = false; var famNote = "" }
+    struct CarePanel: Equatable { var text = ""; var more = ""; var on = true; var note = ""; var stage = -1; var canRestore = false; var famNote = ""; var wish = ""; var canWish = false }
     @Published private(set) var carePanel = CarePanel()
     private var careClock = 0.0
 
     func careSkip() { care.skip(hours: 8); careRefresh() }
     func careSkipDay() { care.skip(hours: 24); careRefresh() }
     func careSkip3Days() { care.skip(hours: 72); careRefresh() }
+    func careReroll() { care.rerollWish(rig); careRefresh() }
     func careRefill() { care.refill(); careRefresh() }
     func careToggle() { care.setOn(!care.on); careRefresh() }
 
@@ -240,6 +241,8 @@ final class SlimeController: ObservableObject {
             p.text = "養成關閉"
         }
         p.on = care.on
+        p.wish = care.wishText()
+        p.canWish = care.on && !(care.read()?.sick ?? true)
         p.stage = care.on ? CareLayer.famStage(rig.impTrust) : -1
         var before = ""
         if let b = famBefore, b.kind == slime {

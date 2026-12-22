@@ -9784,6 +9784,7 @@ extension SlimeRig {
     var careNow: Double { t }
     var careCentre: (x: Double, y: Double)? { clusters.indices.contains(gi) ? (clusters[gi].xc, clusters[gi].yc) : nil }
     var careAsleep: Bool { slpOn }
+    var careEntering: Bool { introOn && !introMini }   // 開場、換隻進場（開心小跳不算）
     var careAir: Bool { sillAir }
     /// 沒有手指、不在手上、不在進場、不在空中
     var careCalm: Bool { fingers.isEmpty && !sillGrab && !introOn && !sillAir }

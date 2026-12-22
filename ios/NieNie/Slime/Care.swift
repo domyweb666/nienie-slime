@@ -32,6 +32,10 @@ enum Care {
         var sickTr: Double = -1
         var shed: Double = 0
         var trBak: [String: Double] = [:]
+        // 每日願望：wishDay 是哪一天抽的（本地日期 20270105 這種整數，0 是沒有）；wish 牠想要什麼（`wishes` 之一或空字串）；wishDone 做到了沒
+        var wishDay = 0
+        var wish = ""
+        var wishDone = false
     }
 
     struct Read {
@@ -99,6 +103,10 @@ enum Care {
         s.sickTr = sickTr >= 0 ? clamp01(sickTr) : -1
         s.shed = clamp01(num(raw.shed, 0))
         s.trBak = backups(raw.trBak)
+        // 壞值一律當作沒有願望
+        if wishes.contains(raw.wish) && raw.wishDay >= 19700101 && raw.wishDay <= 99991231 {
+            s.wishDay = raw.wishDay; s.wish = raw.wish; s.wishDone = raw.wishDone
+        }
         return s
     }
 
@@ -247,6 +255,80 @@ enum Care {
 
     /// 現在是不是生病
     static func isSick(_ state: State) -> Bool { sane(state, now: 0).sickAt > 0 }
+
+    // MARK: - 每日願望
+
+    static let wishes = ["eat", "wash", "sleep", "purr"]
+
+    /// 本地日期，20270105 這種整數；算不出來是 0
+    static func dayOf(_ now: Double) -> Int {
+        guard now.isFinite else { return 0 }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let c = calendar.dateComponents([.era, .year, .month, .day], from: Date(timeIntervalSince1970: now / 1000))
+        guard c.era == 1, let y = c.year, let m = c.month, let d = c.day, y >= 1970, y <= 9999 else { return 0 }
+        return y * 10000 + m * 100 + d
+    }
+
+    /// 這個願望現在做不做得到。抽「想洗」要有一塊看得清楚的斑（0.3），之後只要還有斑就算
+    private static func doable(_ s: State, _ kind: String, drawing: Bool) -> Bool {
+        switch kind {
+        case "eat": return s.full < eatBelow
+        case "wash": return s.dirt.contains { $0 >= (drawing ? 0.3 : 0.05) }
+        case "sleep": return s.nap == 0 && s.tired >= sleepyAt - 1e-9
+        case "purr": return drawing || s.nap == 0
+        default: return false
+        }
+    }
+
+    /// 網頁的 `x >>> 0`
+    private static func u32(_ x: Double) -> UInt32 { x.isFinite && abs(x) < 9e15 ? UInt32(truncatingIfNeeded: Int64(x)) : 0 }
+
+    /// 日期加種子的亂數（同樣的輸入永遠同一個數，跟網頁逐位元相同），0 以上、1 以下
+    static func hash01(_ a: Double, _ b: Double) -> Double {
+        var x: UInt32 = (u32(a) &* 2654435761) ^ ((u32(b) &+ 1) &* 1597334677)
+        x = (x ^ (x >> 16)) &* 2246822507
+        x = (x ^ (x >> 13)) &* 3266489909
+        return Double(x ^ (x >> 16)) / 4294967296
+    }
+
+    /// 換天就抽今天的願望。seed 是寵物的種子；salt 大於 0 是面板的「重抽」（當天也換，盡量換成別種）。changed 有沒有改到願望。
+    /// 同一天不重抽。日期倒退只把日期改記成今天，願望和做了沒照舊。生病不抽；舊的那天的願望直接清掉
+    static func wishRoll(_ state: State, now: Double, seed: Double, salt: Int = 0) -> (st: State, changed: Bool) {
+        var s = advance(state, now: now)
+        let day = dayOf(now)
+        if day == 0 { return (s, false) }
+        let again = salt > 0
+        if !s.wish.isEmpty && !again {
+            if s.wishDay == day { return (s, false) }
+            if s.wishDay > day { s.wishDay = day; return (s, true) }
+        }
+        if s.sickAt != 0 {
+            if s.wish.isEmpty || s.wishDay == day { return (s, false) }
+            s.wishDay = 0; s.wish = ""; s.wishDone = false
+            return (s, true)
+        }
+        var pool = wishes.filter { doable(s, $0, drawing: true) }
+        if again && pool.count > 1 { pool = pool.filter { $0 != s.wish } }
+        if pool.isEmpty { return (s, false) }
+        s.wish = pool[min(pool.count - 1, Int(hash01(Double(day), seed + Double(salt) * 7919) * Double(pool.count)))]
+        s.wishDay = day; s.wishDone = false
+        return (s, true)
+    }
+
+    /// 現在泡泡該畫什麼：空字串就是不畫（沒願望、不是今天的、做過了、生病、現在做不到）
+    static func wishShow(_ state: State, now: Double) -> String {
+        let s = advance(state, now: now)
+        return !s.wish.isEmpty && !s.wishDone && s.sickAt == 0 && s.wishDay == dayOf(now) && doable(s, s.wish, drawing: false) ? s.wish : ""
+    }
+
+    /// 剛做了一件事（kind）：是不是今天的願望。是的話記成做到了（當天只算一次）。生病時不算
+    static func wishHit(_ state: State, now: Double, kind: String) -> (st: State, met: Bool) {
+        var s = advance(state, now: now)
+        let met = !s.wish.isEmpty && s.wish == kind && !s.wishDone && s.sickAt == 0 && s.wishDay == dayOf(now)
+        if met { s.wishDone = true }
+        return (s, met)
+    }
 
     /// 生病扣熟度。pet 是哪一隻，tr 是牠現在的熟度（0 到 1）。回新狀態和熟度該是多少。
     /// 呼叫的人要先把 st 存起來（裡面有舊值備份），存成功了才可以把新的 tr 寫回熟度存檔。
