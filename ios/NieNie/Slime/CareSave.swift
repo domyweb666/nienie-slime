@@ -3,8 +3,9 @@ import Foundation
 /// 養成存檔（網頁 `care-save.js`，逐行照搬）。用自己的一格 `nienie.care`，絕不讀寫 `nienie.imp`、`nienie.brain` 等現有的 key。
 /// 壞掉的原文留一份在 `nienie.care.bad`（只留最近一份），不直接清掉。存檔內容不印到 log。
 ///
-/// 存的樣子（版本 1，跟網頁同一串字）：`{"v":1,"full":0.333333,"t":1800000000000,"on":1}`
-/// full 肚子 0 到 1；t 這個數字是幾點算的（毫秒）；on 養成總開關。
+/// 存的樣子（版本 1，跟網頁同一串字）：`{"v":1,"full":0.333333,"t":1800000000000,"on":1,"dirt":[1,0.5,0,0,0,0],"tired":0.4,"nap":0}`
+/// full 肚子 0 到 1；t 這些數字是幾點算的（毫秒）；on 養成總開關；dirt 身上每一塊斑 0 到 1；tired 睏 0 到 1；nap 幾點睡著的（0 是醒著）。
+/// 舊存檔沒有 dirt、tired、nap：當作乾淨、不睏、醒著，版本號不變。
 /// 之後改格式：version 加 1，在 up 補一條「從舊版轉成下一版」，舊資料才讀得回來。
 enum CareSave {
     static let key = "nienie.care", badKey = "nienie.care.bad", version = 1, maxLen = 4096
@@ -55,18 +56,25 @@ enum CareSave {
                 at += 1
             }
         }
-        let st = Care.sane(full: num(o["full"]), t: num(o["t"]), now: now)
+        let dirt = (o["dirt"] as? [Any])?.map { num($0) ?? 0 }
+        let st = Care.sane(full: num(o["full"]), t: num(o["t"]), dirt: dirt, tired: num(o["tired"]), nap: num(o["nap"]), now: now)
         return Loaded(st: st, on: num(o["on"]) != 0, status: status, writable: writable)
     }
 
     /// 寫。只寫 `nienie.care` 這一格
     static func save(_ store: UserDefaults, state: Care.State, on: Bool) {
-        let s = Care.sane(full: state.full, t: state.t, now: 0)
-        // 肚子最多六位小數、尾巴的 0 不寫（網頁 +full.toFixed(6)）
-        var full = String(format: "%.6f", s.full)
-        while full.hasSuffix("0") { full.removeLast() }
-        if full.hasSuffix(".") { full.removeLast() }
-        let t = String(format: "%.0f", s.t.rounded())
-        store.set("{\"v\":\(version),\"full\":\(full),\"t\":\(t),\"on\":\(on ? 1 : 0)}", forKey: key)
+        let s = Care.sane(state, now: 0)
+        // 最多六位小數、尾巴的 0 不寫（網頁 +x.toFixed(6)）
+        func six(_ x: Double) -> String {
+            var v = String(format: "%.6f", x)
+            while v.hasSuffix("0") { v.removeLast() }
+            if v.hasSuffix(".") { v.removeLast() }
+            return v
+        }
+        let t = String(format: "%.0f", s.t.rounded()), nap = String(format: "%.0f", s.nap.rounded())
+        let dirt = s.dirt.map(six).joined(separator: ",")
+        let head = "{\"v\":\(version),\"full\":\(six(s.full)),\"t\":\(t),\"on\":\(on ? 1 : 0)"
+        let tail = ",\"dirt\":[\(dirt)],\"tired\":\(six(s.tired)),\"nap\":\(nap)}"
+        store.set(head + tail, forKey: key)
     }
 }

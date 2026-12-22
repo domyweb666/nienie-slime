@@ -198,23 +198,52 @@ final class SlimeController: ObservableObject {
 
     private let care = CareLayer()
     let notify = CareNotify()
-    struct CarePanel: Equatable { var text = ""; var on = true; var note = "" }
+    struct CarePanel: Equatable { var text = ""; var more = ""; var on = true; var note = ""; var stage = -1; var canRestore = false; var famNote = "" }
     @Published private(set) var carePanel = CarePanel()
     private var careClock = 0.0
 
     func careSkip() { care.skip(hours: 8); careRefresh() }
+    func careSkipDay() { care.skip(hours: 24); careRefresh() }
     func careRefill() { care.refill(); careRefresh() }
     func careToggle() { care.setOn(!care.on); careRefresh() }
+
+    /// 熟度「還原」要回到的數字：第一次按按鈕之前的，只在這次打開有效
+    private var famBefore: (kind: SlimeKind, trust: Double)?
+
+    /// 面板「熟度：一、二、三、四」：真的改掉熟度，之後照常存
+    func careFam(_ stage: Int) {
+        guard care.on, CareLayer.famMid.indices.contains(stage) else { return }
+        if famBefore?.kind != slime { famBefore = (slime, rig.impTrust) }
+        rig.careSetTrust(CareLayer.famMid[stage])
+        trustSave(force: true)
+        careRefresh()
+    }
+
+    func careFamBack() {
+        guard care.on, let b = famBefore, b.kind == slime else { return }
+        rig.careSetTrust(b.trust)
+        famBefore = nil
+        trustSave(force: true)
+        careRefresh()
+    }
 
     /// 有變才發佈，免得整個畫面每半秒重畫
     private func careRefresh() {
         var p = CarePanel()
         if let r = care.read() {
             p.text = "肚子 \(r.fullPct)%" + (r.label.isEmpty ? "" : "　" + r.label)
+            p.more = "髒 \(r.dirtPct)%　睏 \(r.tiredPct)%" + (r.asleep ? "　睡覺中" : (r.sleepy ? "　想睡" : ""))
         } else {
             p.text = "養成關閉"
         }
         p.on = care.on
+        p.stage = care.on ? CareLayer.famStage(rig.impTrust) : -1
+        var before = ""
+        if let b = famBefore, b.kind == slime {
+            p.canRestore = care.on
+            before = "，按之前是 \(Int((b.trust * 100).rounded()))%（重開 App 後就不能還原）"
+        }
+        p.famNote = "測試用：按了會真的改掉熟度。現在 \(Int((rig.impTrust * 100).rounded()))%" + before + "。"
         switch care.status {
         case .newer: p.note = "這份存檔是比較新的版本存的，這次不會存。"
         case .bad: p.note = "原本的存檔讀不出來，已經留一份備份，從吃飽重新開始。"

@@ -1026,6 +1026,9 @@ final class SlimeRig {
         enum Mode { case grab, push, none, stroke }   // v2.26 F6 stroke: sliding over it, nothing pinned
         var propK = -1, hangN: String? = nil      // v2.64 擺飾變真: this finger holds props[propK] or the hanging one named hangN (mode .none, the web's 'prop')
         var food = false          // 養成：這根手指拿著食物（mode .none，網頁的 f.food）
+        var lull = false          // 養成：這根手指把牠哄睡了，碰著不會吵醒
+        var careOn = false, careOK = false   // 養成：量過手速了、這一幀是輕的（網頁 f.care）
+        var careX = 0.0, careY = 0.0, careV = 0.0, careRub = 0.0
         var ax, ay, x, y, fx, fy: Double            // anchor, chase target, lagged effective position
         var slx = 0.0, sly = 0.0, slLX = Double.nan, slLY = Double.nan   // v2.48 手指讓: how far the effective position has given way to the limits, and last frame's x, y (moving back takes it up again)
         var tgx = 0.0, tgy = 0.0, lagK = 1.0         // v2.38: this frame's target for (fx, fy) and the chase rate; chased after pairStep
@@ -3702,6 +3705,9 @@ final class SlimeRig {
         }
         if let care {   // 養成：餓了扁一點（餓到底寬 ×1.07 高 ×0.88）；吞下去鼓一下，0.6 秒
             if care.hk > 0 { posX *= 1 + 0.07 * care.hk; posY *= 1 - 0.12 * care.hk }
+            let v: Double = t - care.shakeT   // 洗乾淨抖一下，0.7 秒
+            if v >= 0 && v < 0.7 { let e: Double = sin(v * 37.7) * (1 - v / 0.7); posX *= 1 + 0.08 * e; posY *= 1 - 0.08 * e }
+            if care.yawn > 0 { posY *= 1 + 0.06 * care.yawn; posX *= 1 - 0.035 * care.yawn }   // 打呵欠身體伸一下
             let u: Double = t - care.bulgeT
             if u >= 0 && u < 0.6 { let e: Double = sin(.pi * u / 0.6); posX *= 1 + 0.07 * e; posY *= 1 + 0.05 * e }
         }
@@ -7710,7 +7716,8 @@ final class SlimeRig {
                 if Double.random(in: 0..<1, using: &rng) < 0.45 + 0.15 * exLevel() { eyeSX = 0; eyeSY = 0 }
                 else { let a = Double.random(in: 0..<(2 * .pi), using: &rng), k = (0.5 + Double.random(in: 0..<0.5, using: &rng)) * (params.gazeAmp > 0.1 ? 0.5 : 1); eyeSX = cos(a) * k; eyeSY = sin(a) * k * 0.7 }   // v2.24: idle glances do not grow with gazeAmp
             }
-            o = (eyeSX, eyeSY)
+            let stare: Double = care?.stare ?? 0   // 養成：熟了，東看西看之前多看你一下
+            o = stare > 0 && t >= eyeUser && t < eyeUser + stare ? (0, 0) : (eyeSX, eyeSY)
         }
         let kg = 1 - exp(-dt / 0.06)
         eyeGX += (o!.0 - eyeGX) * kg; eyeGY += (o!.1 - eyeGY) * kg
@@ -7736,7 +7743,7 @@ final class SlimeRig {
         eyePoseStep(dt)   // v2.29: keep the face inside the body
         if let g, g.peak / R > 5 && bodyStretch(g) > 0.8 && (!roughOn || g.yank) { eyeSqU = t + 0.45 }   // a yank squeezes them shut (one finger drags it along, it rarely strains to flee)
         let moodGlad: Bool = brainM > 0.45 && t < eyeUser && g == nil   // v2.63 心情: in a good mood, ∩ while it looks at you
-        let happy = moodGlad || purr > 0.3 || (t >= happyT && t - happyT < 1.6) || (e4On && e4Wave) || t < echoJoyUntil || t - snwLast < 1.2   // v2.31: shaken, ∩ like on a ride
+        let happy = moodGlad || purr > 0.3 || (t >= happyT && t - happyT < 1.6) || (e4On && e4Wave) || t < echoJoyUntil || t - snwLast < 1.2 || t < (care?.smileT ?? -9)   // v2.31: shaken, ∩ like on a ride; 養成：撒嬌
         let squeeze = moodStrain > 0.4 || tickOn || (escOn && t - escT0 < 0.5) || t < eyeSqU
         var mode: EyeMode = slpK > 0.65 ? .sleep : (squeeze ? .squeeze : (happy ? .happy : .open))
         let sbb: Double? = params.slowBlink >= 0.5 ? sblStep(dt, mode) : nil   // v2.64 D8 慢眨：這段換回睜眼的形狀，眨眼量照慢眨的曲線
@@ -7751,6 +7758,7 @@ final class SlimeRig {
         if let g { open = min(open, t - g.tDown < 0.3 ? 0.55 : 0.8) }
         if snwK > 0.02 && g == nil { open = min(open, 1 - 0.85 * snwK * min(1, max(0, (snwCloud - 0.06) / 0.3))) }   // v2.31: eyes shut while the glitter settles, breathing with you; open again once clear
         do { let u = t - flT0; if flAmp > 0.02 && u >= 0 && u < 0.22 && echoSt != 2 { open = min(open, 0.3) } }
+        if let care, care.yawn > 0 { open = min(open, 1 - care.yawn) }   // 養成：打呵欠眼睛瞇起來
         if brain.pre == .sleep && brOn { open = min(open, 0.45) }   // v2.63 大腦 (web v2.42 前兆): about to sleep, the eyes half shut
         let moodLow: Bool = brainM < -0.35   // v2.63 心情: in a bad mood, wide
         let drWide: Bool = drOn && drRecent(drWideT, 0.8)   // v2.64 擺飾變真: a fall while you hold it: only the eyes go wide
@@ -7924,6 +7932,7 @@ final class SlimeRig {
         guard slpOn else { return }
         slpSlow = slow; slpTapN = 0; slpTap = nil   // v2.61 C1
         slpOn = false; slpWakeT = t; slpNearT = 0; lifeSt = .rest; lifeUntil = t + 1.5 + Double.random(in: 0..<1, using: &rng); eyeBlinkT = t
+        care?.woke()   // 養成：哄睡的那一覺醒了
         if sharp { voiceLast = -9; voice("startle", at: t + 0.05); flAt = t + 0.05; flPre = .rest; flBoost = 1.6; if mdOn { brain.m -= 0.1 } }   // v2.63 心情: woken with a start
         if !quiet { slpAskAt = t + (sharp ? 0.45 : 0.3) }
     }
@@ -7933,7 +7942,7 @@ final class SlimeRig {
         tapJudge()
         if slpOn {
             for f in fingers.values where t - f.hitT < 0.05 {   // a finger pushed in from outside touched it
-                if slpTap === f || softTouch(f) { continue }   // v2.61 C1: being told light or hard
+                if f.lull || slpTap === f || softTouch(f) { continue }   // v2.61 C1: being told light or hard; 養成：哄睡的那根手指不算吵牠
                 wake(true)
                 break
             }
@@ -8053,7 +8062,7 @@ final class SlimeRig {
     func greetArm(open: Bool) {
         guard params.greetLook >= 0.5, params.life2 >= 0.5, params.eyes >= 0.5, fingers.isEmpty, !greetWait else { return }
         greetWait = true; greetOpen = open; greetT0 = t; greetUntil = -9; greetAir = false; greetAt = open ? -9 : t + GreetSet.back
-        if !open && slpOn { wake(false, slow: true, quiet: true) }
+        if !open && slpOn && !(care?.abed ?? false) { wake(false, slow: true, quiet: true) }   // 養成：哄睡的那一覺，切回來繼續睡
     }
     private func greetStep() {
         guard greetWait else { return }
@@ -8085,7 +8094,7 @@ final class SlimeRig {
                                            comfort: moodC, wary: impWary, scare: moodScare, trust: impTrust, awakeT: params.brAwakeT, sleepT: params.brSleepT,
                                            engaged: engaged, asleep: slpOn, resting: lifeSt == .rest, jit: params.brJit >= 0.5, hidden: false, moodOn: mdOn))
         if let lie { lifeUntil = max(lifeUntil, t + 1.5 + lie) }   // v2.61 C7: just woke, it may lie there a while first
-        if slpOn && brain.z <= 0.02 && idleT > 3 { brain.selfWake += 1; wake(false, quiet: true) }   // slept enough: awake by itself (the web's wake(false,true))
+        if slpOn && brain.z <= 0.02 && idleT > 3 && !(care?.abed ?? false) { brain.selfWake += 1; wake(false, quiet: true) }   // slept enough: awake by itself (the web's wake(false,true))
         if brainAtHome() { brain.homeAt = t }
         // what it is doing (the web's B.act; v2.64 DR.push 推東西 first)
         if drPush != nil { brain.act = "推東西" }
@@ -9778,7 +9787,42 @@ extension SlimeRig {
     var careGravity: Double { R * sillGrav }
 
     func careTouches(_ x: Double, _ y: Double, _ rad: Double) -> Bool { insideBody(x, y) || nearBody(x, y, rad) }
-    func careWake() { wake(false) }
+    func careWake(sharp: Bool = false, quiet: Bool = false) { wake(sharp, quiet: quiet) }
+    var careSeed: Int { Int(params.seed.rounded()) }
+    var careSwimming: Bool { swimOn }
+    var careTickling: Bool { tickOn }
+    var careCanSleep: Bool { iv3(params.sleep) }
+    func careStretch(_ f: Finger) -> Double { bodyStretch(f) }
+    func careParticle(_ i: Int) -> (x: Double, y: Double) { (X[i], Y[i]) }
+    /// 原本的形狀裡離 (x, y)（相對中心）最近的身體粒子，觸手不算
+    func careNearest(_ x: Double, _ y: Double) -> Int {
+        var bi = 0, bd = 1e18
+        for i in 0..<N where TID[i] < 0 {
+            let dx = Q0X[i] - x, dy = Q0Y[i] - y, d = dx * dx + dy * dy
+            if d < bd { bd = d; bi = i }
+        }
+        return bi
+    }
+    /// 被哄睡：停下手邊的事，閉眼
+    func careFallAsleep() {
+        slpOn = true; slpTap = nil; lifeSt = .sleep; attOn = false; askOn = false
+        brain.pre = nil; gaitOn = false; wanderMoving = false; cutSniffs()
+    }
+    /// 哄睡那一覺還沒睡完（重開 app、重建身體之後）：接著睡；剛開的時候眼睛直接是閉的
+    func careDozeAgain() {
+        slpOn = true; lifeSt = .sleep; cutSniffs()
+        if t < 2 { slpK = 1 }
+    }
+    /// 熟度第四段可以撒嬌的時候：5 秒沒人碰、醒著、沒在逃、走路、找你、進場，在窗台上休息或張望
+    var careIdle: Bool {
+        t - lastTouch > 5 && !slpOn && !escOn && !gaitOn && !e4On && !introOn && sillPlane == .room && !sillAir && sillRoute == nil && (lifeSt == .rest || lifeSt == .look)
+    }
+    /// 撒嬌：看你久一點、搖偽足
+    func careCuddle() { eyeUser = max(eyeUser, t + 2.4); wagT = t + 0.15 }
+    /// 面板「熟度」測試按鈕：只改熟度這個數字
+    func careSetTrust(_ v: Double) { impTrust = v }
+    /// 洗乾淨很開心
+    func careHappy() { happyT = t; voiceLast = -9; voice("happy", 0.7) }
     /// 自己走到窗台上的那個位置（睡著就先醒）
     func careWalk(to x: Double) {
         slpLastAny = t

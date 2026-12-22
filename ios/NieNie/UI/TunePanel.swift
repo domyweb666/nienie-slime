@@ -186,9 +186,19 @@ struct TunePanel: View {
                 Spacer()
                 Text(controller.carePanel.text).font(.rounded(14))
             }
+            if !controller.carePanel.more.isEmpty {
+                HStack {
+                    Spacer()
+                    Text(controller.carePanel.more).font(.rounded(14))
+                }
+            }
             HStack(spacing: 6) {
                 chip("快轉 8 小時", enabled: controller.carePanel.on) { controller.careSkip() }
+                chip("快轉 1 天", enabled: controller.carePanel.on) { controller.careSkipDay() }
                 chip("回到吃飽", enabled: controller.carePanel.on) { controller.careRefill() }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 6) {
                 chip(controller.carePanel.on ? "養成：開" : "養成：關", on: controller.carePanel.on) { controller.careToggle() }
                 Spacer(minLength: 0)
             }
@@ -198,7 +208,26 @@ struct TunePanel: View {
                     .foregroundStyle(Palette.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            famRows
             notifyRows
+        }
+    }
+
+    /// 熟度四段的測試按鈕（網頁面板「熟度」那一塊）
+    private var famRows: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("熟度").font(.rounded(14, .heavy))
+            HStack(spacing: 6) {
+                ForEach(Array(["一", "二", "三", "四"].enumerated()), id: \.offset) { i, name in
+                    chip(name, on: controller.carePanel.stage == i, enabled: controller.carePanel.on) { controller.careFam(i) }
+                }
+                chip("還原", enabled: controller.carePanel.canRestore) { controller.careFamBack() }
+                Spacer(minLength: 0)
+            }
+            Text(controller.carePanel.famNote)
+                .font(.rounded(11, .medium))
+                .foregroundStyle(Palette.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

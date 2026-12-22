@@ -25,6 +25,13 @@ final class CareLayer {
     private(set) var on = true
     private(set) var hk = 0.0
     private(set) var bulgeT = -9.0
+    private(set) var shakeT = -9.0    // 洗乾淨那一刻抖一下（網頁 CAREFX.shakeT）
+    private(set) var sk = 0.0         // 睏的樣子 0 到 1（0 時眼睛照舊）
+    private(set) var yawn = 0.0       // 呵欠開多大 0 到 1
+    private(set) var abed = false     // 哄睡的那一覺
+    /// 熟度四段的畫面值（網頁 CAREFX.tintK、eyeK、hiK、hi2、blushK、stare、smileT）。養成關著、沒有窗台時是 0、1、1、0、1、0、-9，跟沒有這一層一樣
+    private(set) var tintK = 0.0, eyeK = 1.0, hiK = 1.0, hi2 = 0.0, blushK = 1.0, stare = 0.0, smileT = -9.0
+    private(set) var heartT = -9.0    // 撒嬌冒愛心那一刻
     private(set) var look: (x: Double, y: Double)?
     private(set) var icon = false
     private(set) var food = Food()
@@ -74,7 +81,7 @@ final class CareLayer {
         guard v != on else { return }
         read()
         on = v
-        if v { st.t = clock.now() }
+        if v { st = Care.rebase(st, now: clock.now()) }
         save()
     }
 
@@ -152,8 +159,16 @@ final class CareLayer {
         }
     }
 
-    /// 每幀一次（網頁 CAREFX.step）
+    /// 每幀一次（網頁 CAREFX.step：食物，再來髒斑的位置、揉、睏）
     func step(_ rig: SlimeRig, dt: Double) {
+        foodStep(rig, dt: dt)
+        if isLive(rig) { dirtPick(rig) }
+        washStep(rig, dt: dt)
+        lullStep(rig, dt: dt)
+        famStep(rig, dt: dt)
+    }
+
+    private func foodStep(_ rig: SlimeRig, dt: Double) {
         let t = rig.careNow
         now = t
         guard isLive(rig), let g = rig.sillG, let r = read(), let c = rig.careCentre else {
@@ -247,5 +262,227 @@ final class CareLayer {
         // 餓了每 5.5 秒看盤子 1.6 秒
         if see == nil && r.hungry && food.st == .tray && rig.fingers.isEmpty && t.truncatingRemainder(dividingBy: 5.5) < 1.6 { see = (p.x, p.y - rad) }
         look = see
+    }
+
+    // MARK: - 髒斑、揉乾淨（網頁 DIRT、washStep）
+
+    /// 網頁的 DIRTK：6 塊斑的位置（R 的倍數）、亂數晃動、半徑
+    private static let spotAt: [(u: Double, v: Double)] = [(-0.46, 0.24), (0.44, 0.36), (0.14, -0.5), (-0.16, 0.5), (0.56, -0.14), (-0.5, -0.3)]
+    private static let spotJit = 0.07
+    static let spotR = 0.2
+    /// 網頁的 WASHK：整塊揉掉要幾秒、手放上去多久才開始算、手速下限和上限（R／秒）、斑的範圍、亮一下多久
+    private static let washSec = 2.4, washWarm = 0.15, washMove = 0.25, washMax = 4.0, washReach = 0.3
+    static let flashT = 1.2
+
+    /// 每一塊斑綁在哪三個身體粒子上
+    private(set) var dirtPts: [[Int]] = []
+    private var dirtKey = ""
+    private var washing = false
+    private(set) var cleanT = -9.0    // 上次整隻洗乾淨
+
+    /// 畫面用：每一塊斑多濃
+    var dirt: [Double] { st.dirt }
+
+    /// 位置用這隻的種子決定（自己的亂數，跟網頁同一套，不抽 rig 的亂數）
+    private func dirtPick(_ rig: SlimeRig) {
+        let key = "\(rig.sgId):\(rig.N):\(rig.careSeed)"
+        if dirtKey == key { return }
+        dirtKey = key
+        var s = UInt32(truncatingIfNeeded: rig.careSeed &* 2654435761 &+ 97)
+        func rnd() -> Double {
+            s = s &+ 0x6D2B79F5
+            var a: UInt32 = (s ^ (s >> 15)) &* (1 | s)
+            a ^= a &+ ((a ^ (a >> 7)) &* (61 | a))
+            return Double(a ^ (a >> 14)) / 4294967296
+        }
+        let R = rig.R
+        dirtPts = Self.spotAt.map { spot in
+            let x: Double = R * (spot.u + Self.spotJit * (2 * rnd() - 1))
+            let y: Double = R * (spot.v + Self.spotJit * (2 * rnd() - 1))
+            let a: Double = rnd() * 6.283
+            return [rig.careNearest(x, y),
+                    rig.careNearest(x + R * 0.13 * cos(a), y + R * 0.13 * sin(a)),
+                    rig.careNearest(x + R * 0.12 * cos(a + 2.4), y + R * 0.12 * sin(a + 2.4))]
+        }
+    }
+
+    /// 身體上的手指：抓著、摸著、按著。順手量手速（用螢幕座標算，鏡頭自己動不算在手上），回 true 表示這根是「輕的」
+    private func careTouch(_ rig: SlimeRig, _ f: SlimeRig.Finger, dt: Double) -> Bool {
+        if f.food || f.propK >= 0 || f.hangN != nil { return false }
+        if !f.careOn { f.careOn = true; f.careX = f.sx; f.careY = f.sy; f.careV = 0; f.careRub = 0 }
+        let v: Double = hypot(f.sx - f.careX, f.sy - f.careY) / rig.camZ / max(1e-4, dt)
+        f.careV += (v - f.careV) * (1 - exp(-dt / 0.12))
+        f.careX = f.sx; f.careY = f.sy
+        let still: Bool = f.mode == .grab ? rig.careStretch(f) < 0.6 : rig.insideBody(f.rawX, f.rawY)
+        f.careOK = f.careV < rig.R * Self.washMax && !rig.careTickling && still
+        return f.careOK
+    }
+
+    /// 手指下面是哪一塊斑（沒有回 -1）
+    private func dirtUnder(_ rig: SlimeRig, _ x: Double, _ y: Double) -> Int {
+        var best = -1, bd = rig.R * Self.washReach
+        for (k, v) in st.dirt.enumerated() where v >= 0.05 && k < dirtPts.count {
+            for i in dirtPts[k] where i < rig.N {
+                let p = rig.careParticle(i), q = hypot(p.x - x, p.y - y)
+                if q < bd { bd = q; best = k }
+            }
+        }
+        return best
+    }
+
+    private func washStep(_ rig: SlimeRig, dt: Double) {
+        let was = washing, t = rig.careNow
+        washing = false
+        if cleanT > t + 0.5 { cleanT = -9 }
+        if shakeT > t + 0.5 { shakeT = -9 }
+        guard isLive(rig) else { return }
+        var wiped = false
+        for f in rig.fingers.values {
+            let gentle = careTouch(rig, f, dt: dt)
+            if !f.careOn { continue }
+            if !(gentle && f.careV > rig.R * Self.washMove) { f.careRub = max(0, f.careRub - dt); continue }
+            f.careRub = min(1, f.careRub + dt)
+            if f.careRub < Self.washWarm { continue }
+            let k = dirtUnder(rig, f.rawX, f.rawY)
+            if k < 0 { continue }
+            st = Care.wash(st, now: clock.now(), spot: k, amount: dt / Self.washSec).st
+            washing = true
+            if st.dirt[k] < 0.05 { st = Care.wash(st, now: clock.now(), spot: k, amount: 1).st; wiped = true }
+        }
+        if (wiped || washing) && !st.dirt.contains(where: { $0 >= 0.05 }) {
+            // 全部揉掉：抖一下、亮一下、開心、叮一聲（ding 帶一下輕震）、馬上存檔
+            st = Care.wash(st, now: clock.now(), spot: -1, amount: 1).st
+            washing = false; cleanT = t; shakeT = t
+            rig.careLookAtYou(1.6)
+            rig.careHappy()
+            rig.onEvent?(.ding(gain: 0.4))
+            save()
+        } else if wiped || (was && !washing) {
+            save()   // 揉掉一塊、或手停下來：存一次（揉到一半關掉也記得）
+        }
+    }
+
+    // MARK: - 睏和哄睡（網頁 LULL、lullStep）
+
+    /// 網頁的 LULLK：摸幾秒睡著、摸得多快還算（R／秒）、呵欠多久、第一個多久後、之後隔幾秒
+    private static let lullNeed = 5.0, lullV = 3.5, yawnT = 1.8, yawnFirst = 1.5, yawnGap = 8.0, yawnVary = 6.0
+
+    private var lullG = 0.0           // 摸了幾秒
+    private var yawnNext = -1.0, yawnAt = -9.0
+    private var yawnSeed: UInt32 = 1
+
+    private func yawnRnd() -> Double {
+        yawnSeed = yawnSeed &* 1664525 &+ 1013904223
+        return Double(yawnSeed) / 4294967296
+    }
+
+    /// 牠醒了（rig 的 wake 叫的）：哄睡的那一覺就記下來
+    func woke() {
+        guard abed, on else { return }
+        abed = false
+        st = Care.wake(st, now: clock.now()).st
+        save()
+    }
+
+    /// 養成關掉、換到沒窗台的場景
+    private func lullOff(_ rig: SlimeRig) {
+        lullG = 0; yawnNext = -1; sk = 0; yawn = 0
+        if abed { abed = false; rig.careWake(quiet: true) }
+    }
+
+    private func lullStep(_ rig: SlimeRig, dt: Double) {
+        guard isLive(rig) else { lullOff(rig); return }
+        let t = rig.careNow
+        let r = Care.read(st)
+        sk += (r.sleepK - sk) * (1 - exp(-dt / 0.6))
+        if r.sleepK == 0 && (sk < 0.02 || r.asleep) { sk = 0 }
+        if r.asleep {
+            abed = true
+            if !rig.careAsleep && rig.fingers.isEmpty && !rig.careSwimming { rig.careDozeAgain() }   // 重開 app 牠還在睡
+        } else if abed {
+            abed = false; rig.careWake(quiet: true); save()   // 睡滿了（或面板快轉過去、回到吃飽）：自己醒
+        }
+        if abed {
+            for f in rig.fingers.values where f.lull && f.mode == .grab && (f.yank || rig.careStretch(f) > 0.9) { rig.careWake(sharp: true) }   // 哄睡的那根手指接著猛扯
+        }
+        var hand: SlimeRig.Finger?
+        var n = 0
+        for q in rig.fingers.values where !q.food && q.propK < 0 && q.hangN == nil && q.careOn && (q.mode == .grab || rig.insideBody(q.rawX, q.rawY)) { hand = q; n += 1 }
+        if r.sleepy && !r.asleep && n == 1, let h = hand, h.careOK, h.careV < rig.R * Self.lullV, !washing, rig.careCanSleep {
+            lullG += dt
+        } else {
+            lullG = max(0, lullG - 2 * dt)
+        }
+        if lullG >= Self.lullNeed, let h = hand {
+            lullG = 0
+            let q = Care.sleep(st, now: clock.now())
+            if q.slept {
+                st = q.st; abed = true; sk = 0; h.lull = true
+                rig.careFallAsleep()
+                rig.onEvent?(.fx(kind: "sigh", gain: 0.5, delay: 0))
+                rig.onEvent?(.hap(intensity: 0.3, sharpness: 0.2))   // 睡著那一下輕震
+                save()
+            }
+        }
+        // 呵欠：睏、醒著的時候每 8 到 14 秒一次
+        if yawnAt > t + 0.5 { yawnAt = -9 }
+        if r.sleepy && !r.asleep && !rig.careAsleep {
+            if yawnNext < 0 || yawnNext > t + 20 { yawnNext = t + Self.yawnFirst }
+            if t >= yawnNext {
+                yawnAt = t
+                yawnNext = t + Self.yawnGap + Self.yawnVary * yawnRnd()
+                rig.onEvent?(.fx(kind: "sigh", gain: 0.35, delay: 0))
+            }
+        } else {
+            yawnNext = -1
+            if rig.careAsleep || !r.sleepy { yawnAt = -9 }
+        }
+        let u = t - yawnAt
+        yawn = u >= 0 && u < Self.yawnT ? sin(.pi * u / Self.yawnT) : 0
+    }
+
+    // MARK: - 熟度四段（網頁 FAMK、FAM、famStep）。只讀 rig.impTrust，不改熟怎麼漲、怎麼存
+
+    /// 分界 25%、50%、75%；面板按鈕跳到各段中間；換段 1.5 秒滑過去；第四段沒事第 7 秒撒嬌、之後每 14 秒
+    private static let famAt = [0.25, 0.5, 0.75]
+    static let famMid = [0.125, 0.375, 0.625, 0.875]
+    static let famColor = (r: 255.0, g: 178.0, b: 205.0)
+    private static let famEase = 1.5, famTint = 0.16, famEye = 0.07, famHi = 0.14, famBlush = 0.2, famStare = 0.8, famFirst = 7.0, famEvery = 14.0
+
+    private var famLv = 0.0, famFrom = 0.0, famTo = 0.0, famT0 = 0.0, famBoot = true, famIdle = 0.0, famFired = 0
+
+    static func famStage(_ trust: Double) -> Int { famAt.filter { trust >= $0 }.count }
+
+    private func famApply() {
+        let v = famLv, a = max(0, v - 1)
+        tintK = Self.famTint * v; eyeK = 1 + Self.famEye * v; hiK = 1 + Self.famHi * v; hi2 = min(1, a)
+        blushK = 1 + Self.famBlush * v; stare = Self.famStare * v
+    }
+
+    private func famOff() {
+        if famLv != 0 { famLv = 0; famFrom = 0; famTo = 0; famApply() }
+        famIdle = 0; heartT = -9; smileT = -9
+    }
+
+    private func famStep(_ rig: SlimeRig, dt: Double) {
+        guard isLive(rig) else { famOff(); return }
+        let t = rig.careNow, n = Self.famStage(rig.impTrust), target = Double(n)
+        if famT0 > t + 0.01 { famT0 = t - Self.famEase }
+        if heartT > t { heartT = -9; smileT = -9 }   // 時鐘被倒回去（換隻、重建）
+        if famBoot { famBoot = false; famLv = target; famFrom = target; famTo = target }
+        else if target != famTo { famFrom = famLv; famTo = target; famT0 = t }
+        if famLv != famTo {
+            let e = min(1, max(0, (t - famT0) / Self.famEase))
+            famLv = e >= 1 ? famTo : famFrom + (famTo - famFrom) * e * e * (3 - 2 * e)
+        }
+        famApply()
+        if n != 3 || !rig.fingers.isEmpty { famIdle = 0; return }   // 手指一碰就重算；牠在睡、在走、在忙別的只是暫停
+        if !(rig.careIdle && hk == 0 && food.st == .tray) { return }
+        famIdle += dt
+        if famIdle >= (famFired > 0 ? Self.famEvery : Self.famFirst) {
+            famIdle = 0; famFired += 1
+            heartT = t; smileT = t + 1.6
+            rig.careCuddle()
+        }
     }
 }
