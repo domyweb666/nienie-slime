@@ -266,6 +266,14 @@
     return s.wish && !s.wishDone && !s.sickAt && s.wishDay === dayOf(now) && doable(s, kk, s.wish, false) ? s.wish : '';
   }
 
+  // 剛做了一件事（kind）：是不是今天的願望。是的話記成做到了（當天只算一次）。回 { st, met }。生病時不算。
+  function wishHit(state, now, kind, k) {
+    var s = advance(state, now, knobs(k));
+    var met = !!s.wish && s.wish === kind && !s.wishDone && !s.sickAt && s.wishDay === dayOf(now);
+    if (met) s.wishDone = 1;
+    return { st: s, met: met };
+  }
+
   // 生病扣熟度。pet 是哪一隻，tr 是牠現在的熟度（0 到 1）。回 { st 新狀態, tr 熟度該是多少 }。
   // 呼叫的人要先把 st 存起來（裡面有舊值備份），存成功了才可以把新的 tr 寫回熟度存檔。
   // 健康、不是生病時記下的那一隻：熟度原樣。扣的量以 0.001 為一格，生病前的熟度是底，最多扣到剩 trFloor。
@@ -297,5 +305,5 @@
     };
   }
 
-  return { K: K, SPOTS: SPOTS, HOUR: HOUR, WISHES: WISHES, dayOf: dayOf, wishRoll: wishRoll, wishShow: wishShow, fresh: fresh, sane: sane, rebase: rebase, advance: advance, read: read, feed: feed, wash: wash, sleep: sleep, wake: wake, isSick: isSick, toll: toll, makeClock: makeClock };
+  return { K: K, SPOTS: SPOTS, HOUR: HOUR, WISHES: WISHES, dayOf: dayOf, wishRoll: wishRoll, wishShow: wishShow, wishHit: wishHit, fresh: fresh, sane: sane, rebase: rebase, advance: advance, read: read, feed: feed, wash: wash, sleep: sleep, wake: wake, isSick: isSick, toll: toll, makeClock: makeClock };
 });

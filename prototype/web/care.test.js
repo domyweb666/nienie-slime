@@ -406,6 +406,25 @@ test('願望欄位是壞資料或舊資料：當作沒有願望', function () {
   assert.strictEqual(roll(CARE.fresh(D(5)), NaN).changed, false); assert.strictEqual(roll(CARE.fresh(D(5)), 1e99).st.wish, '');
 });
 
+test('願望做到：只認今天那一種、只算一次、當天不再出新的、隔天換新的', function () {
+  var st = roll(CARE.fresh(D(5)), D(5)).st;
+  assert.strictEqual(CARE.wishHit(st, D(5), 'eat').met, false);
+  var a = CARE.wishHit(st, D(5, 10), 'purr'); assert.strictEqual(a.met, true); assert.strictEqual(a.st.wishDone, 1);
+  assert.strictEqual(CARE.wishHit(a.st, D(5, 11), 'purr').met, false);
+  assert.strictEqual(CARE.wishShow(a.st, D(5, 11)), '');
+  var same = roll(a.st, D(5, 23)); assert.strictEqual(same.changed, false); assert.strictEqual(same.st.wishDone, 1);
+  var next = roll(a.st, D(6)); assert.strictEqual(next.st.wishDone, 0); assert.ok(next.st.wish);
+});
+
+test('願望做到：沒願望、昨天的、生病、壞的種類都不算；沒做的直接換掉，熟度相關的欄位不動', function () {
+  assert.strictEqual(CARE.wishHit(CARE.fresh(D(5)), D(5), '').met, false);
+  var st = { v: 1, full: 1, t: D(5), wishDay: 20270105, wish: 'purr' };
+  assert.strictEqual(CARE.wishHit(st, D(6), 'purr').met, false);
+  assert.strictEqual(CARE.wishHit(Object.assign({}, st, { sickAt: D(4) }), D(5), 'purr').met, false);
+  assert.strictEqual(CARE.wishHit(st, D(5), 'fly').met, false);
+  var miss = roll(st, D(6)).st; assert.strictEqual(miss.wishDone, 0); assert.strictEqual(miss.shed, 0); assert.strictEqual(miss.sickTr, -1);
+});
+
 tests.forEach(function (t) {
   try { t[1](); } catch (e) { failed++; console.log('FAIL ' + t[0] + '\n     ' + (e && e.message)); }
 });

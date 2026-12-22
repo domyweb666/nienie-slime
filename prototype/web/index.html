@@ -4574,7 +4574,7 @@ CAREFX.step=dt=>{const it=FOOD.it;
   else if(it.st==='flick'){it.vy+=R*SILLG*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.rot+=it.vx/rad*dt;look=[it.x,it.y];if(it.y>g.fl+R*.35||u>1.5)foodBack(it)}
   else if(it.st==='back'){const e=Math.min(1,u/.4),s=e*e*(3-2*e);it.x=it.x0+(tx-it.x0)*s;it.y=it.y0+(ty-rad-it.y0)*s;if(e>=1)foodReset()}
   else if(it.st==='eat'){const e=Math.min(1,u/.35),s=e*e*(3-2*e);it.x=it.x0+(c.xc-it.x0)*s;it.y=it.y0+(c.yc-it.y0)*s;
-    if(e>=1){const q=CARE.feed(RAISE.st,RAISE.clock.now());RAISE.st=q.st;if(q.ate)FOOD.ate++;raiseSave();CAREFX.bulgeT=t;voice('gulp',.55);sfxPlay('press',.3);EYE.user=t+1.4;Object.assign(it,{st:'gone',t0:t})}}
+    if(e>=1){const q=CARE.feed(RAISE.st,RAISE.clock.now());RAISE.st=q.st;if(q.ate){FOOD.ate++;wishHit('eat')}raiseSave();CAREFX.bulgeT=t;voice('gulp',.55);sfxPlay('press',.3);EYE.user=t+1.4;Object.assign(it,{st:'gone',t0:t})}}
   else if(it.st==='gone'){if(u>.8){foodReset();it.t0=t}}
   if(!look&&r.hungry&&it.st==='tray'&&!fingers.size&&t%5.5<1.6)look=[tx,ty-rad];
   CAREFX.look=look};
@@ -4617,7 +4617,7 @@ function washStep(dt){const was=WASH.on;WASH.on=false;if(WASH.cleanT>t+.5)WASH.c
     c.rub=Math.min(1,c.rub+dt);if(c.rub<WASHK.warm)continue;
     const k=dirtUnder(f.x,f.y);if(k<0)continue;
     const q=CARE.wash(RAISE.st,RAISE.clock.now(),k,dt/WASHK.sec);RAISE.st=q.st;WASH.on=true;if(q.st.dirt[k]<.05){RAISE.st=CARE.wash(RAISE.st,RAISE.clock.now(),k,1).st;wiped=true}}
-  if((wiped||WASH.on)&&!RAISE.st.dirt.some(v=>v>=.05)){RAISE.st=CARE.wash(RAISE.st,RAISE.clock.now(),-1).st;WASH.on=false;WASH.n++;WASH.cleanT=t;CAREFX.shakeT=t;EYE.user=t+1.6;MOOD.happyT=t;voice.last=-9;voice('happy',.7);sfxPlay('ding',.4);raiseSave()}
+  if((wiped||WASH.on)&&!RAISE.st.dirt.some(v=>v>=.05)){RAISE.st=CARE.wash(RAISE.st,RAISE.clock.now(),-1).st;WASH.on=false;WASH.n++;WASH.cleanT=t;CAREFX.shakeT=t;EYE.user=t+1.6;MOOD.happyT=t;voice.last=-9;voice('happy',.7);sfxPlay('ding',.4);wishHit('wash');raiseSave()}
   else if(wiped||was&&!WASH.on)raiseSave()}   // 揉掉一塊、或手停下來：存一次（揉到一半關掉也記得）
 const DIRT={key:'',pts:[],n:0};
 const DIRTK={spot:[[-.46,.24],[.44,.36],[.14,-.5],[-.16,.5],[.56,-.14],[-.5,-.3]],jit:.07,r:.2,col:[118,88,56],dull:[104,92,78]};
@@ -4657,7 +4657,7 @@ function lullStep(dt){
   let f=null,n=0;for(const q of fingers.values())if(!q.food&&!q.prop&&!q.hang&&q.care&&(q.mode==='grab'||insideBody(q.x,q.y))){f=q;n++}
   if(r.sleepy&&!r.asleep&&n===1&&f.care.ok&&f.care.v<R*LULLK.v&&!WASH.on&&IV3('sleep'))LULL.g+=dt;else LULL.g=Math.max(0,LULL.g-2*dt);
   if(LULL.g>=LULLK.need){LULL.g=0;const q=CARE.sleep(RAISE.st,RAISE.clock.now());if(q.slept){RAISE.st=q.st;LULL.n++;CAREFX.abed=true;CAREFX.sk=0;f.lull=true;
-    SLP.on=true;SLP.tap=null;LIFE.st='sleep';LIFE.att=null;LIFE.ask=null;BRAIN.pre=null;GAIT.on=false;WANDER.moving=false;cutSniffs();sfxPlay('fx.sigh',.5);raiseSave()}}
+    SLP.on=true;SLP.tap=null;LIFE.st='sleep';LIFE.att=null;LIFE.ask=null;BRAIN.pre=null;GAIT.on=false;WANDER.moving=false;cutSniffs();sfxPlay('fx.sigh',.5);wishHit('sleep');raiseSave()}}
   // 呵欠：睏、醒著的時候每 8 到 14 秒一次
   if(LULL.at>t+.5)LULL.at=-9;
   if(r.sleepy&&!r.asleep&&!SLP.on){if(LULL.next<0||LULL.next>t+20)LULL.next=t+LULLK.first;if(t>=LULL.next){LULL.at=t;LULL.yawns++;LULL.next=t+LULLK.gap[0]+LULLK.gap[1]*lullRnd();sfxPlay('fx.sigh',.35)}}else{LULL.next=-1;if(SLP.on||!r.sleepy)LULL.at=-9}
@@ -4709,10 +4709,17 @@ $('fam-box').addEventListener('click',e=>{const b=e.target.closest('button');if(
 setInterval(()=>{if(!$('tune').classList.contains('hidden'))famPanel()},500);famPanel();
 /* 養成版 E1：每天的願望（.vibe/標準清單.md「養成版 組塊 E」）。抽哪一個、做不做得到全在 care.js（wishRoll、wishShow）；這裡做三件事：換天就抽並存檔、頭上畫泡泡、面板那一行。
    只在窗台場景、養成開著時作用（foodLive）。泡泡畫在身體外面，不碰身體的點、不抽 Math.random。睡著、生病、開場、現在做不到的時候淡掉收起來。 */
-const WISHK={r:24,ease:.22,dx:.66,ink:'#5a3a2e'};
-const WISH={kind:'',salt:0,box:null};   // kind 泡泡裡畫的是哪一個（淡出時還留著）；salt 重抽幾次；box 這一幀泡泡在畫面上的圓 [x,y,半徑]（CSS 點，自測和截圖量它）
-function wishStep(dt){WISH.box=null;if(!foodLive()){CAREFX.wishA=0;WISH.kind='';return}
-  const q=CARE.wishRoll(RAISE.st,RAISE.clock.now(),SLIMES[SLIME].seed);RAISE.st=q.st;if(q.changed)raiseSave();
+const WISHK={r:24,ease:.22,dx:.66,ink:'#5a3a2e',tr:.03,purr:3,hop:.6,pop:.45};   // tr 做到時熟度多漲多少（乘這隻的熟得快慢）；purr 呼嚕累計幾秒算揉到；hop 幾秒後小跳；pop 泡泡啵掉花多久
+const WISH={kind:'',salt:0,box:null,g:0,popT:-9,hopAt:0,met:0};   // g 呼嚕累計；popT 啵的那一刻；hopAt 幾點可以小跳（0 沒有要跳）；met 做到幾次   // kind 泡泡裡畫的是哪一個（淡出時還留著）；salt 重抽幾次；box 這一幀泡泡在畫面上的圓 [x,y,半徑]（CSS 點，自測和截圖量它）
+// 剛做了一件事（餵進去、整隻洗乾淨、哄睡著、揉到呼嚕）：是今天的願望就啵掉泡泡、開心、熟度多漲一點。先存「做到了」再加熟度，重開不會加兩次
+function wishHit(kind){if(!foodLive())return;const q=CARE.wishHit(RAISE.st,RAISE.clock.now(),kind);RAISE.st=q.st;if(!q.met)return;raiseSave();
+  WISH.met++;WISH.kind=kind;WISH.popT=t;WISH.hopAt=t+WISHK.hop;WISH.g=0;CAREFX.wishA=0;CAREFX.smileT=t+2;EYE.user=Math.max(EYE.user,t+2.2);MOOD.happyT=t;MOOD.wagT=t+.15;sfxPlay('press',.35);sfxPlay('ding',.4);
+  if(mat.imp>=.5){IMP.tr=Math.min(1,IMP.tr+WISHK.tr*(mat.trRate||1));impSave(true)}}
+function wishStep(dt){WISH.box=null;if(!foodLive()){CAREFX.wishA=0;WISH.kind='';WISH.hopAt=0;WISH.popT=-9;WISH.g=0;return}
+  if(WISH.popT>t+.01)WISH.popT=-9;if(WISH.hopAt>t+2)WISH.hopAt=0;   // 時鐘被倒回去（重建、自測）
+  const q=CARE.wishRoll(RAISE.st,RAISE.clock.now(),SLIMES[SLIME].seed);RAISE.st=q.st;if(q.changed){WISH.g=0;raiseSave()}
+  if(RAISE.st.wish==='purr'&&!RAISE.st.wishDone&&PURR>.3&&fingers.size&&!SLP.on){WISH.g+=dt;if(WISH.g>=WISHK.purr)wishHit('purr')}
+  if(WISH.hopAt&&t>=WISH.hopAt&&!SLP.on&&!fingers.size&&hop()){WISH.hopAt=0;voice.last=-9;voice('happy',.8)}
   const k=SLP.on||CAREFX.sick>.05||INTRO.on&&!INTRO.mini?'':CARE.wishShow(RAISE.st,RAISE.clock.now());if(k)WISH.kind=k;
   CAREFX.wishA+=((k?1:0)-CAREFX.wishA)*(1-Math.exp(-dt/WISHK.ease));if(!k&&CAREFX.wishA<.02)CAREFX.wishA=0}
 // 四個圖示：平塗、粗描邊，畫在半徑 24 的泡泡裡（原點是泡泡中心）
@@ -4739,10 +4746,14 @@ function wishPlace(){let top=1e9;for(const i of bnd)top=Math.min(top,Y[i]);const
   if(y<minY){y=minY;x=xc+side*R*1.02;if(sx(x)+side*m>W||sx(x)+side*m<0){side=-side;x=xc+side*R*1.02}}
   return[Math.max(lim,Math.min(lim2,x)),y+Math.sin(t*2.1)*2,y>top?null:xc+side*R*.42,top+R*.2]}   // 被按鈕列壓到頭頂以下時不畫那兩顆小圓
 WISHK.top=()=>{let y=0;for(const e of [document.querySelector('.bar.top'),$('view')])if(e)y=Math.max(y,e.getBoundingClientRect().bottom);return y-cv.getBoundingClientRect().top+4};   // 上面的按鈕列和「聲音／背景／窗外」那幾列
-function wishDraw(){if(!foodLive())return;const a=CAREFX.wishA;if(!(a>.02)||!WISH.kind)return;const [x,y,tx,ty]=wishPlace(),v=viewV(),z=CAM.z;
+// 啵：泡泡脹大變淡，四周噴幾道短線
+function wishPop(u){const [x,y]=wishPlace(),v=viewV(),z=CAM.z,e=u/WISHK.pop,r=WISHK.r;
+  ctx.save();ctx.setTransform(DPR*z,0,0,DPR*z,DPR*(v.x-z*CAM.x),DPR*(v.y-z*CAM.y));if(e<.55)wishBubble(x,y,r,1-e/.55,1+.8*e,null);
+  ctx.globalAlpha=1-e*e;ctx.strokeStyle=WISHK.ink;ctx.lineWidth=2.6;ctx.lineCap='round';for(let i=0;i<8;i++){const a=i*Math.PI/4+.4,d=r*(1.05+.7*e);ctx.beginPath();ctx.moveTo(x+Math.cos(a)*d,y+Math.sin(a)*d);ctx.lineTo(x+Math.cos(a)*(d+9*(1-e)),y+Math.sin(a)*(d+9*(1-e)));ctx.stroke()}ctx.restore()}
+function wishDraw(){if(!foodLive())return;const u=t-WISH.popT;if(u>=0&&u<WISHK.pop&&WISH.kind){wishPop(u);return}const a=CAREFX.wishA;if(!(a>.02)||!WISH.kind)return;const [x,y,tx,ty]=wishPlace(),v=viewV(),z=CAM.z;
   WISH.box=[(x-CAM.x)*z+v.x,(y-CAM.y)*z+v.y,WISHK.r*z];
   ctx.save();ctx.setTransform(DPR*z,0,0,DPR*z,DPR*(v.x-z*CAM.x),DPR*(v.y-z*CAM.y));wishBubble(x,y,WISHK.r,a,.7+.3*a,tx,ty);ctx.restore()}
-function wishReroll(){if(!RAISE.on)return;const q=CARE.wishRoll(RAISE.st,RAISE.clock.now(),SLIMES[SLIME].seed,++WISH.salt);RAISE.st=q.st;raiseSave()}
+function wishReroll(){if(!RAISE.on)return;const q=CARE.wishRoll(RAISE.st,RAISE.clock.now(),SLIMES[SLIME].seed,++WISH.salt);RAISE.st=q.st;WISH.g=0;raiseSave()}
 {const s0=CAREFX.step,d0=CAREFX.draw;CAREFX.step=dt=>{s0(dt);wishStep(dt)};CAREFX.draw=()=>{d0();wishDraw()}}
 $('care-wish').addEventListener('click',()=>{wishReroll();raisePanel()});
 </script>
