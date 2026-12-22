@@ -32,6 +32,9 @@ final class CareLayer {
     /// 熟度四段的畫面值（網頁 CAREFX.tintK、eyeK、hiK、hi2、blushK、stare、smileT）。養成關著、沒有窗台時是 0、1、1、0、1、0、-9，跟沒有這一層一樣
     private(set) var tintK = 0.0, eyeK = 1.0, hiK = 1.0, hi2 = 0.0, blushK = 1.0, stare = 0.0, smileT = -9.0
     private(set) var heartT = -9.0    // 撒嬌冒愛心那一刻
+    /// 生病的樣子 0 到 1（網頁 CAREFX.sick）：剛生病 1，好轉的 3 分鐘慢慢變 0。0 時 SlimeRig、SlimeView 的每個接點都乘 1 或加 0
+    private(set) var sick = 0.0
+    var onTrust: (() -> Void)?        // 生病扣了熟度：呼叫的人馬上存熟度
     private(set) var look: (x: Double, y: Double)?
     private(set) var icon = false
     private(set) var food = Food()
@@ -61,11 +64,13 @@ final class CareLayer {
         save()
     }
 
-    /// 讀到比這版新的存檔時 writable 是 false，不蓋
-    func save() {
-        guard writable else { return }
+    /// 讀到比這版新的存檔時 writable 是 false，不蓋（回 false）
+    @discardableResult
+    func save() -> Bool {
+        guard writable else { return false }
         _ = read()
         CareSave.save(store, state: st, on: on)
+        return true
     }
 
     /// 關著回 nil
@@ -91,7 +96,12 @@ final class CareLayer {
     }
 
     func refill() {
-        if on { st = Care.fresh(clock.now()) }
+        if on {
+            var s = Care.fresh(clock.now())
+            s.trBak = Care.sane(st, now: 0).trBak
+            st = s
+            sickWas = false
+        }
         save()
     }
 
@@ -166,6 +176,7 @@ final class CareLayer {
         washStep(rig, dt: dt)
         lullStep(rig, dt: dt)
         famStep(rig, dt: dt)
+        sickStep(rig, dt: dt)
     }
 
     private func foodStep(_ rig: SlimeRig, dt: Double) {
@@ -221,7 +232,7 @@ final class CareLayer {
                 if r.wants || !rig.careAsleep { meet(rig, wants: r.wants) }
             } else if u > Self.giveUp {
                 back()
-            } else if rig.careCalm && rig.careCanWalk && t - huntT > Self.hunt && (r.wants || !rig.careAsleep) {
+            } else if rig.careCalm && rig.careCanWalk && t - huntT > Self.hunt && sick == 0 && (r.wants || !rig.careAsleep) {
                 huntT = t
                 rig.careWalk(to: food.x)
             }
@@ -477,12 +488,50 @@ final class CareLayer {
         }
         famApply()
         if n != 3 || !rig.fingers.isEmpty { famIdle = 0; return }   // 手指一碰就重算；牠在睡、在走、在忙別的只是暫停
-        if !(rig.careIdle && hk == 0 && food.st == .tray) { return }
+        if !(rig.careIdle && hk == 0 && sick == 0 && food.st == .tray) { return }
         famIdle += dt
         if famIdle >= (famFired > 0 ? Self.famEvery : Self.famFirst) {
             famIdle = 0; famFired += 1
             heartT = t; smileT = t + 1.6
             rig.careCuddle()
+        }
+    }
+
+    // MARK: - 生病（網頁 SICK、sickStep、sickJoy）。規則在 Care；這裡做畫面值、扣熟度、好起來的慶祝
+
+    private var sickWas = false, sickHop = false, sickBoot = true
+
+    /// 好起來那一刻：笑、冒愛心、出聲；醒著就再開心小跳一下
+    private func sickJoy(_ rig: SlimeRig) {
+        let t = rig.careNow
+        heartT = t; smileT = t + 2.2
+        rig.careCheer(look: 2.4)
+        rig.careSayHappy(0.8)
+        rig.onEvent?(.ding(gain: 0.4))
+        sickHop = true
+    }
+
+    private func sickStep(_ rig: SlimeRig, dt: Double) {
+        guard isLive(rig) else { sickWas = false; sickHop = false; sickBoot = true; sick = 0; return }
+        let to = Care.read(st).sickK
+        if sickBoot { sickBoot = false; sick = to } else { sick += (to - sick) * (1 - exp(-dt / 1.2)) }
+        if to == 0 && sick < 0.002 { sick = 0 }
+        if sickHop && !rig.careAsleep && rig.fingers.isEmpty && rig.careHop() { sickHop = false }
+        let ill = Care.isSick(st), changed = ill != sickWas
+        sickWas = ill
+        // 扣熟度：先把舊值備份進養成存檔（save 成功）才寫
+        if ill && rig.params.trKeep >= 0.5 && rig.params.imp >= 0.5 {
+            let old = st, tr = rig.impTrust
+            let q = Care.toll(old, now: clock.now(), pet: rig.sgId, trust: tr)
+            st = q.st
+            if q.tr != tr {
+                if save() { rig.careSetTrust(q.tr); onTrust?() } else { st = old }
+                return
+            }
+        }
+        if changed {
+            if !ill { sickJoy(rig) }
+            save()
         }
     }
 }

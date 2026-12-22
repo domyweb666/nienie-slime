@@ -353,6 +353,12 @@ final class SlimeView: UIView {
             let k = min(1, rig.fogCloud) * 0.88, q: Double = shade ? 0.9 : 1
             rr += (fg.0 * q - rr) * k; gg += (fg.1 * q - gg) * k; bb += (fg.2 * q - bb) * k
         }
+        if let k = rig.care?.sick, k > 0 {   // 養成：生病顏色暗、發灰
+            let l: Double = rr * 0.3 + gg * 0.59 + bb * 0.11
+            rr += ((rr * 0.45 + l * 0.55) * 0.76 - rr) * k
+            gg += ((gg * 0.45 + l * 0.55) * 0.76 - gg) * k
+            bb += ((bb * 0.45 + l * 0.55) * 0.76 - bb) * k
+        }
         return UIColor(red: CGFloat(rr / 255), green: CGFloat(gg / 255), blue: CGFloat(bb / 255), alpha: a)
     }
 
@@ -931,7 +937,7 @@ final class SlimeView: UIView {
         if let e = rig.eyeView {
             let S = e.size * z, l = rig.toScreen(e.lx, e.ly), r = rig.toScreen(e.rx, e.ry), a = atan2(r.y - l.y, r.x - l.x)
             let pink0 = UIColor(red: 1, green: 132 / 255, blue: 150 / 255, alpha: 0.72).cgColor, pink1 = UIColor(red: 1, green: 132 / 255, blue: 150 / 255, alpha: 0.42).cgColor, pink2 = UIColor(red: 1, green: 132 / 255, blue: 150 / 255, alpha: 0).cgColor
-            let bk: Double = rig.care?.blushK ?? 1   // 養成：熟了腮紅大一點
+            let bk: Double = (rig.care?.blushK ?? 1) * (1 - 0.7 * (rig.care?.sick ?? 0))   // 養成：熟了腮紅大一點；生病淡掉
             for (k, (x0, y0, sd)) in [(l.x, l.y, -1.0), (r.x, r.y, 1.0)].enumerated() {
                 let bl = blushLayers[k]
                 bl.isHidden = false
@@ -1307,7 +1313,8 @@ final class SlimeView: UIView {
         let tkImp: Int = rig.showsImpression ? q40(rig.impShownTrust) * 100 + q40(rig.impShownWary) : -1
         let tkMood: Int = moodOn ? (q40(rig.mcC) + q40(rig.mcS) * 41 + q40(rig.mcW) * 1681 + q40(rig.mcZ) * 68921 + 1) * 10000 : 0
         let tkFam: Int = Int(((rig.care?.tintK ?? 0) * 250).rounded()) * 100_000_000_000_000   // 養成：熟度的顏色
-        let tk: Int = tkImp + tkMood + (kind.fx.fog != nil ? q40(rig.fogCloud) * 1_000_000_000_000 : 0) + tkFam   // v2.57 汽水's fog
+        let tkSick: Int = q40(rig.care?.sick ?? 0) * 100_000_000_000_000_000   // 養成：生病的顏色
+        let tk: Int = tkImp + tkMood + (kind.fx.fog != nil ? q40(rig.fogCloud) * 1_000_000_000_000 : 0) + tkFam + tkSick   // v2.57 汽水's fog
         if tk != tintKey && !labGrey {
             tintKey = tk
             let tr = rig.showsImpression ? rig.impShownTrust : 0, w = rig.showsImpression ? rig.impShownWary : 0
@@ -1319,7 +1326,8 @@ final class SlimeView: UIView {
         if let e = rig.eyeView {
             let js: Double = jellyOn ? 0.68 : 1   // the jelly skin draws the eyes smaller, as on the web
             let ek: Double = rig.care?.eyeK ?? 1, hiK: Double = rig.care?.hiK ?? 1, hi2: Double = rig.care?.hi2 ?? 0   // 養成：熟度（1、1、0 時照舊）
-            eyeLight2Layer.opacity = Float(hi2)
+            let ill: Double = rig.care?.sick ?? 0   // 養成：生病眼皮垂一點、亮點沒了
+            eyeLight2Layer.opacity = Float(hi2 * (1 - ill))
             let S = e.size * z, ew = S * 0.082 * js * sqrt(e.spread) * ek, eh = S * 0.118 * js * ek, ox = e.lookX * S, oy = e.lookY * S
             eyeLineLayer.lineWidth = max(2.5, S * 0.034)
             // addArc draws a line from the current point, so each arc needs its own move, or the two eyes get joined by a line (web: beginPath per eye)
@@ -1328,6 +1336,7 @@ final class SlimeView: UIView {
                 el.addArc(center: CGPoint(x: ax, y: ay), radius: ar, startAngle: a0, endAngle: a1, clockwise: false)
             }
             let sk: Double = rig.care?.sk ?? 0, yawn: Double = rig.care?.yawn ?? 0   // 養成：睏、呵欠（0 時照舊）
+            let lidK: Double = max(sk, 0.34 * ill)
             for (wx, wy, sd) in [(e.lx, e.ly, -1.0), (e.rx, e.ry, 1.0)] {
                 let c = rig.toScreen(wx, wy), x = c.x + ox, y = c.y + oy
                 switch e.mode {
@@ -1344,19 +1353,19 @@ final class SlimeView: UIView {
                     let h = eh * e.open * e.wide * e.blink, w = ew * e.wide
                     if h < w * 0.35 {
                         el.move(to: CGPoint(x: x - w, y: y)); el.addLine(to: CGPoint(x: x + w, y: y))
-                    } else if sk > 0.05 {   // 養成：眼皮半閉，上面蓋掉、壓一條眼皮線
-                        let q: Double = min(1, sk * 2), lid: Double = y - h * (1 - 1.05 * q)
+                    } else if lidK > 0.05 {   // 養成：眼皮半閉，上面蓋掉、壓一條眼皮線
+                        let q: Double = min(1, lidK * 2), lid: Double = y - h * (1 - 1.05 * q)
                         let a0: Double = asin(max(-1, min(1, (lid - y) / h)))
                         let unit = CGAffineTransform(a: w, b: 0, c: 0, d: h, tx: x, ty: y)
                         ef.move(to: CGPoint(x: x + w * cos(a0), y: y + h * sin(a0)))
                         ef.addArc(center: .zero, radius: 1, startAngle: a0, endAngle: .pi - a0, clockwise: false, transform: unit)
                         ef.closeSubpath()
-                        if h > w * 0.7 { let lr = w * 0.2; eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y + h * 0.28 - lr, width: 2 * lr, height: 2 * lr)) }
+                        if h > w * 0.7 { let lr = w * 0.2 * (1 - ill); eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y + h * 0.28 - lr, width: 2 * lr, height: 2 * lr)) }
                         el.move(to: CGPoint(x: x - w * 1.35, y: lid)); el.addLine(to: CGPoint(x: x + w * 1.35, y: lid))
                     } else {
                         ef.addEllipse(in: CGRect(x: x - w, y: y - h, width: 2 * w, height: 2 * h))
                         if h > w * 0.7 {
-                            let lr = w * 0.34 * hiK; eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y - h * 0.4 - lr, width: 2 * lr, height: 2 * lr))
+                            let lr = w * 0.34 * hiK * (1 - ill); eli.addEllipse(in: CGRect(x: x - w * 0.32 - lr, y: y - h * 0.4 - lr, width: 2 * lr, height: 2 * lr))
                             if hi2 > 0 { let r2 = w * 0.21; eli2.addEllipse(in: CGRect(x: x + w * 0.34 - r2, y: y + h * 0.4 - r2, width: 2 * r2, height: 2 * r2)) }
                         }
                     }
